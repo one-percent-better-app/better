@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d0d">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="1% Better">
+  <title>1% Better Everyday</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="side">
+      <a class="brand" href="#dashboard" aria-label="1% Better Everyday, zum Dashboard">
+        <span class="brand-num">1%</span>
+        <span class="brand-txt">Better <br>Everyday</span>
+      </a>
+      <nav id="nav" aria-label="Hauptnavigation"></nav>
+      <button class="acct" id="acct"><i></i><span></span></button>
+    </header>
+    <main id="view" tabindex="-1"></main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <dialog id="levelup" class="levelup" aria-labelledby="luTitle"></dialog>
+  <dialog id="account" class="account" aria-labelledby="acTitle"></dialog>
+  <script src="quotes.js"></script>
+  <script src="sync.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

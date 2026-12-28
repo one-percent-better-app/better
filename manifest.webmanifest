@@ -1,0 +1,16 @@
+{
+  "name": "1% Better Everyday",
+  "short_name": "1% Better",
+  "description": "Jeden Tag 1 % besser: Gewohnheiten verfolgen",
+  "lang": "de",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0d0d",
+  "theme_color": "#0b0d0d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
