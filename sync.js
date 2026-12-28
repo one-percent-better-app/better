@@ -163,12 +163,12 @@ function syncText() {
   if (auth.expired) return ['bad', 'Neu anmelden'];
   if (syncInfo === 'offline') return ['wait', 'Offline'];
   if (syncInfo) return ['bad', 'Abgleich gestört'];
-  return Object.keys(S.dirty).length ? ['wait', 'Gleicht ab'] : ['ok', 'Abgeglichen'];
+  return [Object.keys(S.dirty).length ? 'wait' : 'ok', 'Konto']; // der Punkt daneben zeigt, ob alles abgeglichen ist
 }
 function showSync() {
   const b = document.getElementById('acct'), [cls, text] = syncText();
   b.dataset.s = cls; b.lastElementChild.textContent = text;
-  b.setAttribute('aria-label', `Konto: ${text}`);
+  b.setAttribute('aria-label', text === 'Konto' ? text : `Konto: ${text}`);
   const line = document.getElementById('acState');
   if (line) line.textContent = stateLine();
 }

@@ -163,53 +163,67 @@ function dress(pose, rank) {
 }
 const figure = rank => `<svg class="fig stairs" viewBox="-26 -66 52 70" aria-hidden="true"><g class="hero"><g class="proud">${dress(POSES.proud, rank)}</g></g></svg>`;
 
-/* ---------- Töne: im Browser erzeugt, keine Dateien ---------- */
+/* ---------- Töne ---------- */
 let audio;
-/* Blitzeinschlag: kurzes Zischen, harter Knall mit Nachschlägen, Knistern, dann rollender Donner.
-   Rot laut und lang, Blau mittel, Lila klein, aber gut hörbar. Der Donner liegt bewusst nicht nur im tiefen Bass,
-   den geben Laptop- und Handy-Lautsprecher kaum wieder. */
-const STRIKE = {
-  boss: { sec: 4.2, cracks: 9, spread: 0.5, body: 0.14, tear: 0.5, roll: 1.5, vol: 0.98 },
-  bm: { sec: 3.6, cracks: 7, spread: 0.38, body: 0.11, tear: 0.42, roll: 1.25, vol: 0.98 },
-  nn: { sec: 1.8, cracks: 4, spread: 0.2, body: 0.065, tear: 0.22, roll: 0.75, vol: 0.62 },
-  gd: { sec: 1.1, cracks: 3, spread: 0.13, body: 0.04, tear: 0.13, roll: 0.45, vol: 0.46 },
-};
-function strike(kind, rate) {
-  const c = STRIKE[kind], n = Math.floor(c.sec * rate), out = new Float32Array(n), hiss = () => Math.random() * 2 - 1, pole = f => 1 - Math.exp(-2 * Math.PI * f / rate);
-  // Schläge: der erste ist der stärkste, die anderen folgen unregelmäßig und schwächer
-  const hits = Array.from({ length: c.cracks }, (_, i) => i ? [0.05 + c.spread * (i / c.cracks + Math.random() * 0.12), 0.75 * Math.random() ** 0.5 * (1 - i / c.cracks * 0.6)] : [0.05, 1.25]);
-  for (const [at, amp] of hits) {
-    const from = Math.floor(at * rate), len = Math.min(n - from, Math.floor(c.body * 6 * rate)), p = pole(1100);
-    for (let i = 0, low = 0; i < len; i++) {
-      const t = i / rate, x = hiss();
-      low += p * (x - low);
-      out[from + i] += amp * (x * Math.exp(-t / 0.012) * 1.3 + low * 3.2 * Math.exp(-t / c.body)); // scharfer Knall und Wucht dahinter
+/* Ton beim Abhaken: tiefer Kino-Schlag und heller System-Ton zusammen, vom Nutzer ausgesucht (ton/hoerprobe.html, Nr. 7).
+   Rot: Schlag und System-Ton voll. Blau: System-Ton mit nur leichtem, kurzem Schlag. Lila: nur der System-Ton, leiser und kürzer.
+   hit: Stärke des Schlags, len: seine Länge
+   Wird beim Start einmal fertig gerechnet, damit er beim Abhaken sofort da ist. */
+const CHIME = { bm: { vol: 0.95, sec: 2, hit: 1, len: 1 }, nn: { vol: 0.55, sec: 1.8, hit: 0.28, len: 0.6 }, gd: { vol: 0.45, sec: 1.3, hit: 0 } };
+const RATE = 44100, chimes = {};
+async function makeChime(kind) {
+  const { vol, sec, hit, len } = CHIME[kind], light = kind === 'gd';
+  const c = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, Math.ceil(sec * RATE), RATE), bus = c.createGain(), hall = c.createConvolver(), wet = c.createGain();
+  const ir = c.createBuffer(1, 2 * RATE, RATE), d = ir.getChannelData(0);
+  for (let i = 0, low = 0; i < d.length; i++) { low += 0.35 * (Math.random() * 2 - 1 - low); d[i] = low * Math.min(1, i / 400) * (1 - i / d.length) ** 3; }
+  hall.buffer = ir; wet.gain.value = 0.38; bus.connect(c.destination); bus.connect(hall); hall.connect(wet); wet.connect(c.destination);
+  // Quelle mit Hüllkurve und wahlweise einem Filter, der dabei zugeht
+  const add = (src, t, dur, v, attack, from, to) => {
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + attack);
+    g.gain.exponentialRampToValueAtTime(v * 0.001, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + 0.01);
+    if (from) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.7; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur); src.connect(f); f.connect(g); }
+    else src.connect(g);
+    g.connect(bus); src.start(t); src.stop(t + dur + 0.02);
+  };
+  const tone = (f, t, dur, v, { type = 'sine', to, sweep = dur, attack = 0.004, from, close } = {}) => {
+    const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + sweep);
+    add(o, t, dur, v, attack, from, close);
+  };
+  if (hit) { // Kino-Schlag
+    tone(150, 0, len, 0.665 * hit, { to: 44, sweep: 0.45 * len, attack: 0.006 });
+    tone(300, 0, 0.6 * len, 0.266 * hit, { type: 'triangle', to: 96.8, sweep: 0.3 * len, attack: 0.006 });
+    tone(450, 0, 0.3 * len, 0.106 * hit, { type: 'triangle', to: 176, sweep: 0.2 * len, attack: 0.006 });
+    for (const f of [98, 147, 196, 294]) {
+      tone(f, 0, 1.1 * len, 0.091 * hit, { type: 'sawtooth', attack: 0.02, from: 1300, close: 180 });
+      tone(f * 1.006, 0, len, 0.063 * hit, { type: 'sawtooth', attack: 0.03, from: 1000, close: 160 });
     }
+    const n = c.createBufferSource(), b = c.createBuffer(1, 0.55 * RATE, RATE), x = b.getChannelData(0);
+    for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1;
+    n.buffer = b; add(n, 0, 0.5 * len, 0.245 * hit, 0.018, 900, 150);
   }
-  // Zischen vor dem Einschlag und Knistern danach: einzelne kurze Funken
-  for (let i = 0, spark = 0, last = 0; i < n; i++) {
-    const t = i / rate, dense = t < 0.05 ? 700 : 900 * Math.exp(-(t - 0.05) / c.tear);
-    if (Math.random() < dense / rate) spark = 0.35 + Math.random() * 0.65;
-    const x = hiss(); out[i] += (x - last) * spark * 0.55 * (t < 0.05 ? 0.35 : Math.exp(-(t - 0.05) / c.tear)); last = x; spark *= 0.994;
-  }
-  // Donner: viele überlagerte Wellen, die nach und nach dumpfer werden
-  const waves = Array.from({ length: Math.ceil(c.sec * 5) }, (_, i) => [0.07 + i * 0.17 + Math.random() * 0.14, 0.45 + Math.random() * 0.75, 0.09 + Math.random() * 0.16]);
-  for (let i = 0, a = 0, b2 = 0, dc = 0, env = 0; i < n; i++) {
-    const t = i / rate;
-    if (i % 64 === 0) { env = 0; for (const [at, amp, d] of waves) if (t > at) env += amp * Math.min(1, (t - at) / 0.02) * Math.exp(-(t - at) / d); }
-    const p = pole(230 + 1000 * Math.exp(-t / 0.5));
-    a += p * (hiss() - a); b2 += p * (a - b2); dc += pole(70) * (b2 - dc);
-    out[i] += (b2 - dc) * env * 5.5 * Math.exp(-t / c.roll);
-  }
-  let peak = 0;
-  for (let i = 0; i < n; i++) { out[i] = Math.tanh(out[i] * 1.5) * Math.min(1, (n - i) / (rate * 0.35)); peak = Math.max(peak, Math.abs(out[i])); }
-  for (let i = 0; i < n; i++) out[i] *= c.vol / peak;
-  return out;
+  const t = light ? 0 : 0.1; // System-Ton
+  tone(500, t, 0.09, 0.12, { to: 1900 });
+  (light ? [784, 1175] : [659, 988, 1319]).forEach((f, i) => [[1, 1], [2, 0.32], [3.01, 0.14], [5.4, 0.05]].forEach(([m, v]) =>
+    tone(f * m, t + 0.06 + i * 0.085, (light ? 0.7 : 1) / m ** 0.5, 0.34 * v)));
+  const buf = await c.startRendering(), y = buf.getChannelData(0), most = () => y.reduce((p, v) => Math.max(p, Math.abs(v)), 0);
+  const peak = most();
+  for (let i = 0; i < y.length; i++) y[i] = Math.tanh(y[i] / peak * 1.6) * Math.min(1, (y.length - i) / (RATE * 0.12));
+  const after = most();
+  for (let i = 0; i < y.length; i++) y[i] *= vol / after;
+  chimes[kind] = buf;
 }
-// Etwas Vorrat, damit der Ton ohne Verzögerung kommt. Danach wird ein neuer berechnet, kein Einschlag klingt genau gleich.
-const RATE = 44100, loaded = {};
-const prepare = (kind, ms) => setTimeout(() => { loaded[kind] = strike(kind, RATE); }, ms);
-['gd', 'nn', 'bm'].forEach((k, i) => prepare(k, 1500 + i * 400));
+for (const kind of Object.keys(CHIME)) try { makeChime(kind).catch(() => {}); } catch { /* ohne Ton geht es auch */ }
+let ringing;
+function chime(kind) {
+  if (!chimes[kind]) return;
+  const n = audio.createBufferSource(), g = audio.createGain();
+  // Bei schnellem Abhaken den vorigen Ton ausblenden, sonst wird es ein Brei
+  if (ringing) ringing.gain.setTargetAtTime(0, audio.currentTime, 0.08);
+  n.buffer = chimes[kind]; n.connect(g); g.connect(audio.destination); n.start();
+  ringing = g;
+}
 function sound(kind) {
   if (seen.mute) return;
   try {
@@ -228,11 +242,9 @@ function sound(kind) {
       if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + t + dur);
       o.connect(env(vol, t0 + t, dur)); o.start(t0 + t); o.stop(t0 + t + dur + 0.05);
     };
-    if (STRIKE[kind]) {
-      const n = audio.createBufferSource(), data = loaded[kind] || strike(kind, RATE), buf = audio.createBuffer(1, data.length, RATE);
-      buf.getChannelData(0).set(data); n.buffer = buf; n.connect(audio.destination); n.start(); prepare(kind, 3000);
-    }
-    if (kind === 'boss') [196, 262, 330, 392, 523].forEach((f, i) => { tone(f, 0.9 + i * 0.13, 1, 0.13, 'sawtooth'); tone(f * 2, 0.9 + i * 0.13, 1, 0.06, 'triangle'); });
+    if (CHIME[kind]) chime(kind);
+    if (kind === 'boss') chime('bm');
+    if (kind === 'boss') [196, 262, 330, 392, 523].forEach((f, i) => { tone(f, 0.7 + i * 0.13, 1, 0.13, 'sawtooth'); tone(f * 2, 0.7 + i * 0.13, 1, 0.06, 'triangle'); });
     else if (kind === 'level') [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.55, 0.15, 'triangle'));
     else if (kind === 'badge') [659, 880, 1319].forEach((f, i) => tone(f, i * 0.1, 0.6, 0.12));
   } catch { /* ohne Ton geht es auch */ }
