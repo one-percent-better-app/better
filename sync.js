@@ -56,7 +56,8 @@ function loadSync() {
     auth = JSON.parse(localStorage.getItem(AUTH_KEY));
     if (!s) track(1);
   } catch { /* privater Modus: läuft ohne Speicher weiter */ }
-  if (!S.v.habits && typeof SEED_HABITS !== 'undefined') { S.v.habits = SEED_HABITS; S.t.habits = 1; S.dirty.habits = 1; }
+  // Neue Fassung der Liste aus der Mac-App übernehmen. Ist die im Konto neuer, gewinnt sie beim Abgleich.
+  if (typeof SEED_HABITS !== 'undefined' && (!S.v.habits || (S.t.habits || 0) < SEED_TIME)) { S.v.habits = SEED_HABITS; S.t.habits = SEED_TIME; S.dirty.habits = 1; }
   useHabits(S.v.habits);
 }
 function persist() {
@@ -129,7 +130,7 @@ function adopt() {
   state = unflatten();
   useHabits(S.v.habits);
   if (HABITS.length) state.peak = Math.max(state.peak, level().n);
-  track(); persist();
+  track(); persist(); settle();
   if (had && steps() > before) climbFrom ??= before;
   if (document.activeElement?.dataset?.j) renderLater = true; else render();
 }
@@ -184,15 +185,17 @@ const box = document.getElementById('account');
 document.getElementById('acct').addEventListener('click', () => {
   if (!HABITS.length && !auth) { view.querySelector('input')?.focus(); return; }
   box.innerHTML = auth && !auth.expired
-    ? `<h2 id="acTitle">Dein Konto</h2><p>${esc(auth.email)}</p><p class="hint" id="acState">${stateLine()}</p><div class="ac-row"><button class="btn" data-close>Fertig</button><button class="ghost" data-logout>Abmelden</button></div>`
+    ? `<h2 id="acTitle">Dein Konto</h2><p>${esc(auth.email)}</p><p class="hint" id="acState">${stateLine()}</p><section id="reminder"></section><div class="ac-row"><button class="btn" data-close>Fertig</button><button class="ghost" data-logout>Abmelden</button></div>`
     : `<h2 id="acTitle">Anmelden</h2><p class="hint">Danach sind deine Haken auf jedem Gerät gleich. Was hier schon abgehakt ist, wird übernommen.</p>${loginForm()}<button class="ghost" data-close>Abbrechen</button>`;
   box.showModal();
+  drawReminder();
   sync();
 });
 box.addEventListener('click', async e => {
   if (e.target === box || e.target.closest('[data-close]')) box.close();
   else if (e.target.closest('[data-logout]')) {
     if (!await sync() || Object.keys(S.dirty).length) { document.getElementById('acState').textContent = 'Abmelden geht erst, wenn alles abgeglichen ist. Bitte prüfe dein Internet.'; return; }
+    await dropReminder().catch(() => {});
     const t = auth.token;
     setAuth(null);
     call('/auth/v1/logout?scope=local', { token: t }).catch(() => {});

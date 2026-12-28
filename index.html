@@ -19,19 +19,25 @@
   <div class="app">
     <header class="side">
       <a class="brand" href="#dashboard" aria-label="1% Better Everyday, zum Dashboard">
-        <span class="brand-num">1%</span>
+        <svg class="brand-mark" viewBox="15 18 76 64" aria-hidden="true"><defs><linearGradient id="strich" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#1cb8ff"/><stop offset="1" stop-color="#a866ff"/></linearGradient></defs><path d="M16 35L31 23H41V77H28V40L16 48Z" fill="#f2f8fb"/><path d="M56 77L79 23" stroke="url(#strich)" stroke-width="7" stroke-linecap="round"/><g fill="none" stroke-width="6"><circle cx="56" cy="34" r="7.5" stroke="#1cb8ff"/><circle cx="79" cy="66" r="7.5" stroke="#a866ff"/></g></svg>
         <span class="brand-txt">Better <br>Everyday</span>
       </a>
       <nav id="nav" aria-label="Hauptnavigation"></nav>
+      <button class="acct mute" id="mute"></button>
       <button class="acct" id="acct"><i></i><span></span></button>
     </header>
     <main id="view" tabindex="-1"></main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="reward" role="status"></div>
   <dialog id="levelup" class="levelup" aria-labelledby="luTitle"></dialog>
+  <dialog id="quests" class="account quests" aria-labelledby="qTitle"></dialog>
   <dialog id="account" class="account" aria-labelledby="acTitle"></dialog>
   <script src="quotes.js"></script>
   <script src="sync.js"></script>
+  <script src="push.js"></script>
+  <script src="quests.js"></script>
+  <script src="game.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
