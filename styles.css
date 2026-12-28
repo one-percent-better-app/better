@@ -726,12 +726,15 @@ nav .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bm); b
   .quests { padding: 0 16px 20px; }
   .q-move { margin-left: 0; }
 }
-/* Erinnerung im Konto */
-#reminder:not(:empty) { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
-#reminder h3 { font-size: 16px; font-weight: 600; }
-#reminder p { margin-top: 4px; }
-#reminder .ac-row { flex-wrap: wrap; margin-top: 12px; }
-#reminder .login-msg:empty { display: none; }
+/* Erinnerung und Datensicherung im Konto */
+.ac-part:not(:empty) { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.ac-part h3 { font-size: 16px; font-weight: 600; }
+.ac-part p { margin-top: 4px; }
+.ac-part ul { margin: 6px 0 6px 20px; padding: 0; list-style: disc; }
+.ac-part .ac-row { flex-wrap: wrap; margin-top: 12px; }
+.ac-part .login-msg:empty { display: none; }
+.login .textlink { align-self: center; min-height: 44px; padding: 0 12px; background: none; border: 0; box-shadow: none; color: var(--nn); font-size: 14px; font-weight: 600; }
+.login .textlink:hover { text-decoration: underline; }
 #remindAt { height: 44px; padding: 0 10px; font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line2); border-radius: 6px; }
 
 /* Kasten unter der Maus leuchtet sanft auf, die anderen bleiben unverändert. Nur mit Maus, nicht beim Tippen. */

@@ -177,7 +177,7 @@ const loginForm = () => `<form class="login" data-login novalidate>
     <label>E-Mail<input name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(auth?.email || '')}" required></label>
     <label>Passwort<input name="password" type="password" autocomplete="current-password" required></label>
     <p class="login-msg" role="alert"></p>
-    <button>Anmelden</button>${SIGNUP ? '<button type="button" class="ghost" data-signup>Neues Konto anlegen</button>' : ''}</form>`;
+    <button>Anmelden</button><button type="button" class="textlink" data-forgot>Passwort vergessen?</button>${SIGNUP ? '<button type="button" class="ghost" data-signup>Neues Konto anlegen</button>' : ''}</form>`;
 const gate = () => auth && !auth.expired
   ? '<section class="panel gate-box"><h1>Gleich geht’s los</h1><p class="hint">Deine Daten werden geholt.</p></section>'
   : `<section class="panel hud gate-box"><h1>Willkommen zurück</h1><p class="hint">Melde dich an, dann sind deine Quests auf jedem Gerät gleich.</p>${loginForm()}</section>`;
@@ -185,10 +185,11 @@ const box = document.getElementById('account');
 document.getElementById('acct').addEventListener('click', () => {
   if (!HABITS.length && !auth) { view.querySelector('input')?.focus(); return; }
   box.innerHTML = auth && !auth.expired
-    ? `<h2 id="acTitle">Dein Konto</h2><p>${esc(auth.email)}</p><p class="hint" id="acState">${stateLine()}</p><section id="reminder"></section><div class="ac-row"><button class="btn" data-close>Fertig</button><button class="ghost" data-logout>Abmelden</button></div>`
+    ? `<h2 id="acTitle">Dein Konto</h2><p>${esc(auth.email)}</p><p class="hint" id="acState">${stateLine()}</p><section id="reminder" class="ac-part"></section><section id="backup" class="ac-part"></section><div class="ac-row"><button class="btn" data-close>Fertig</button><button class="ghost" data-logout>Abmelden</button></div>`
     : `<h2 id="acTitle">Anmelden</h2><p class="hint">Danach sind deine Haken auf jedem Gerät gleich. Was hier schon abgehakt ist, wird übernommen.</p>${loginForm()}<button class="ghost" data-close>Abbrechen</button>`;
   box.showModal();
   drawReminder();
+  drawBackup();
   sync();
 });
 box.addEventListener('click', async e => {
@@ -205,7 +206,7 @@ box.addEventListener('click', async e => {
   }
 });
 const AUTH_ERRORS = { invalid_credentials: 'E-Mail oder Passwort stimmt nicht.', email_not_confirmed: 'Bitte bestätige zuerst den Link in der E-Mail von Supabase.',
-  weak_password: 'Das Passwort ist zu schwach. Nimm mindestens 10 Zeichen.', user_already_exists: 'Dieses Konto gibt es schon. Bitte melde dich an.',
+  weak_password: 'Das Passwort ist zu schwach. Nimm mindestens 10 Zeichen.', same_password: 'Das ist dein altes Passwort. Nimm ein anderes.', user_already_exists: 'Dieses Konto gibt es schon. Bitte melde dich an.',
   signup_disabled: 'Neue Konten sind gesperrt.', over_email_send_rate_limit: 'Zu viele E-Mails in kurzer Zeit. Versuch es in einer Stunde noch einmal.', over_request_rate_limit: 'Zu viele Versuche. Warte ein paar Minuten.' };
 async function login(form, signup) {
   const msg = form.querySelector('.login-msg'), email = form.email.value.trim(), password = form.password.value;
