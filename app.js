@@ -547,8 +547,8 @@ function togglePlan(i) {
   if (e.ok[i] && at < 0 && free >= 0) e.wins[free] = text;
   if (!e.ok[i] && at >= 0) e.wins[at] = '';
   saveEntry(k, e);
-  render();
-  view.querySelector(`[data-plan="${i}"]`)?.focus({ preventScroll: true });
+  holdRow(() => view.querySelector(`[data-plan="${i}"]`), render);
+  if (!noMouse.matches) view.querySelector(`[data-plan="${i}"]`)?.focus({ preventScroll: true });
 }
 
 /* ---------- Anzeige ---------- */
@@ -556,12 +556,42 @@ const VIEWS = { dashboard: vDashboard, track: vTrack, wins: vWins, coach: vCoach
 const view = document.getElementById('view');
 const route = () => { const r = location.hash.slice(1); return Object.hasOwn(VIEWS, r) ? r : 'dashboard'; };
 let shownDay = key(today());
+/* Neuen Stand in die offene Seite einsetzen. Die Quest-Listen bleiben dabei stehen und nur Geändertes wird getauscht.
+   Würde alles neu aufgebaut, springt die Seite auf dem iPhone beim Abhaken weg. */
+function patch(old, neu) {
+  if (old.isEqualNode(neu)) return;
+  if (old.nodeType !== 1 || old.nodeName !== neu.nodeName || !old.matches('#view, .two, .focus, .quicks, .quick, .q-list, .chk, .gridwrap, .gridwrap :is(table, tbody, tr, td, .cell)')) return old.replaceWith(neu);
+  if (neu.classList.contains('strike')) { old.classList.remove('strike'); void old.offsetWidth; } // Blitz neu starten
+  if (old !== view) for (const n of new Set([...old.getAttributeNames(), ...neu.getAttributeNames()]))
+    neu.hasAttribute(n) ? old.setAttribute(n, neu.getAttribute(n)) : old.removeAttribute(n);
+  const a = [...old.childNodes], b = [...neu.childNodes];
+  if (a.length === b.length) a.forEach((x, i) => patch(x, b[i])); else old.replaceChildren(...b);
+}
+// Diese Zeile bleibt beim Neuzeichnen genau dort, wo sie auf dem Bildschirm ist
+let holdStop = null;
+function holdRow(find, draw) {
+  holdStop?.();
+  const top = find()?.getBoundingClientRect().top;
+  draw();
+  if (top === undefined || !find()) return;
+  const fix = () => { const el = find(), d = el ? el.getBoundingClientRect().top - top : 0; if (Math.abs(d) > 1) scrollBy({ top: d, behavior: 'instant' }); };
+  fix();
+  const end = performance.now() + 500;
+  let on = true;
+  const stop = holdStop = () => { on = false; for (const e of ['touchstart', 'wheel', 'keydown', 'hashchange']) removeEventListener(e, stop); };
+  for (const e of ['touchstart', 'wheel', 'keydown', 'hashchange']) addEventListener(e, stop, { passive: true });
+  requestAnimationFrame(function again() { if (!on) return; fix(); performance.now() < end ? requestAnimationFrame(again) : stop(); });
+}
 function render() {
   document.body.classList.toggle('gate', !HABITS.length);
   showSync();
   if (!HABITS.length) { clearTimeout(moodTimer); view.innerHTML = gate(); view.dataset.page = 'gate'; document.title = 'Anmelden | 1% Better Everyday'; return; }
   const r = route();
-  view.innerHTML = VIEWS[r]();
+  if (view.dataset.page === r && (r === 'dashboard' || r === 'track')) {
+    const neu = document.createElement('main');
+    neu.innerHTML = VIEWS[r]();
+    patch(view, neu);
+  } else view.innerHTML = VIEWS[r]();
   view.dataset.page = r;
   document.title = `${NAV.find(n => n[0] === r)[1]} | 1% Better Everyday`;
   document.getElementById('nav').innerHTML = NAV.map(([id, n]) =>
@@ -641,9 +671,8 @@ function toggle(id, k) {
   hitAt = on && cat ? Date.now() : 0; hitCat = cat;
   if (beast) beastAt = hitAt;
   justDone = on ? (route() === 'track' ? id + k : id) : null;
-  render();
+  holdRow(() => view.querySelector(`[data-t="${id}|${k}"]`), render);
   justDone = null;
-  view.querySelector(`[data-t="${id}|${k}"]`)?.focus({ preventScroll: true });
   if (!on) document.getElementById('toast').classList.remove('show');
   if (!on) hideReward();
   // Erst kommt die Belohnung, ein Level Up danach

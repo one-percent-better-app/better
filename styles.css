@@ -23,6 +23,8 @@ main:focus { outline: none; }
 em, i { font-style: normal; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
+html { overflow-anchor: none; } /* die Stelle beim Abhaken hält holdRow in app.js */
+
 /* Rahmen und Navigation */
 .app { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 100dvh; }
 .side { position: sticky; top: 0; height: 100dvh; padding: calc(28px + env(safe-area-inset-top)) 16px 28px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 36px; }
