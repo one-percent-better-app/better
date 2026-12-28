@@ -136,6 +136,18 @@ const HYPE = [
   'Endgegner. Bring es zu Ende.',
   'Unaufhaltbar.',
 ];
+/* Zweite Zeile unter dem Ring: wechselt mit jeder Quest und jeden Tag, je weiter der Tag, desto stärker */
+const PUSH = {
+  start: ['Eine einzige Quest reicht, um loszulegen.', 'Nicht nachdenken. Einfach anfangen.', 'Der erste Schritt schlägt jede Ausrede.', 'Dein Tag gehört dir. Hol ihn dir.', 'Fang klein an, aber fang jetzt an.'],
+  low: ['Sauber. Und jetzt gleich die nächste.', 'Jede Quest macht dich stärker.', 'Bleib dran, der Schwung ist da.', 'So fangen starke Tage an.', 'Du tust, was du gesagt hast.', 'Eine nach der anderen. Genau so.', 'Disziplin sieht genau so aus.'],
+  mid: ['Du ziehst das gerade wirklich durch.', 'Jetzt trennt sich Wollen von Machen.', 'Dein Ich von gestern kommt nicht mehr mit.', 'Kein Stopp jetzt, du bist voll drin.', 'Hier geben die meisten auf. Du nicht.', 'Genau diese Quests machen den Unterschied.', 'Müde zählt nicht. Weiter.'],
+  high: ['Die Stufe hast du. Jetzt hol dir alles.', 'Das ist dein Level. Zeig es.', 'So sieht jemand aus, der es ernst meint.', 'Fast perfekt. Lass nichts liegen.', 'Du bist nicht zu bremsen.', 'Heute gewinnst du. Mach den Deckel drauf.', 'Zieh durch bis zum Schluss.'],
+  full: ['Alles erledigt. Perfekter Tag.', 'Alles geschafft. Sei stolz auf dich.', 'Hundert Prozent. Mehr geht nicht.'],
+};
+function push(k) {
+  const n = count(k), r = ratio(k), pool = PUSH[!n ? 'start' : r >= 1 ? 'full' : r >= STRONG ? 'high' : r >= 0.35 ? 'mid' : 'low'];
+  return pool[(Math.round(parse(k) / 864e5) + n) % pool.length];
+}
 const hype = r => HYPE[Math.floor(r * (HYPE.length - 1) + 1e-9)];
 
 /* ---------- Blitze nach dem Abhaken: Rot am stärksten, Blau mittel, Lila am sanftesten ---------- */
@@ -247,11 +259,11 @@ function speak(text, age = 0) {
   const g = document.getElementById('bubble');
   if (!g) return;
   if (!text) { g.innerHTML = ''; return; }
-  g.innerHTML = `<g class="say" style="animation-duration:${SAY_SEC}s;animation-delay:${-age}ms"><path/><text y="-79">${text}</text></g>`;
-  const [path, label] = g.firstChild.children, x = +g.dataset.x, w = label.getComputedTextLength() + 24;
+  g.innerHTML = `<g class="say" style="animation-duration:${SAY_SEC}s;animation-delay:${-age}ms"><path/><text y="${-79 - g.dataset.up}">${text}</text></g>`;
+  const [path, label] = g.firstChild.children, x = +g.dataset.x, up = +g.dataset.up, w = label.getComputedTextLength() + 24;
   const left = Math.min(Math.max(x - w * x / 440, 2, x + 20 - w), 440 - w) - x, right = left + w;
   label.setAttribute('x', left + w / 2);
-  path.setAttribute('d', `M${left + 7}-100H${right - 7}q7 0 7 7v16q0 7-7 7H8L2-63-3-70H${left + 7}q-7 0-7-7v-16q0-7 7-7z`);
+  path.setAttribute('d', `M${left + 7} ${-100 - up}H${right - 7}q7 0 7 7v16q0 7-7 7H8L2 ${-63 - up / 2}-3 ${-70 - up}H${left + 7}q-7 0-7-7v-16q0-7 7-7z`);
 }
 let moodName, moodKey, moodAt = 0, moodSince = 0, moodTimer, sayText, saySince = 0;
 // Immer nur die aktuelle Bewegung einsetzen: Nur ein- und ausgeblendet starten die Beine in Safari und der Mac-App manchmal nicht.
@@ -316,7 +328,7 @@ function stairs() {
       ${atTop ? '' : `<text class="t-next" x="${pos === STAGE - 1 ? STAGE * STEP_W + 34.5 : (pos + 1) * STEP_W + 18.5}" y="${y(pos + 1) + (pos === STAGE - 1 ? 48 : 21)}">+1%</text>`}
       <text class="t-goal" x="${STAGE * STEP_W + 34.5}" y="${y(STAGE) + 25}">${goal}%</text>
       <g transform="translate(${rx} ${ry})"><g class="rock ${place}" id="rock"><g class="heave">${BALL}</g></g></g>
-      <g transform="translate(${hx} ${hy})"><g class="hero ${place}" id="hero"></g><g id="bubble" data-x="${hx}"></g></g>
+      <g transform="translate(${hx} ${hy})"><g class="hero ${place}" id="hero"></g><g id="bubble" data-x="${hx}" data-up="${Math.min(16, hy - 70)}"></g></g>
     </svg>
     <div class="st-info"><b>+${n} %</b><span>besser als am Start</span><span>${atTop ? `Etappe ${goal / STAGE} geschafft` : `Noch ${goal - n} % bis zur Fahne`}</span></div>
     <p class="hint">${missing > 0 ? `Heute noch ${plural(missing, 'Quest', 'Quests')}, dann steigst du 1 % höher.` : 'Heute geschafft: 1 % besser als gestern.'}</p>`;
@@ -401,10 +413,16 @@ function ranksPanel() {
 // Inhalt des Fensters für ein neues Level, oder nichts
 function levelCard(before) {
   const l = level();
-  if (l.n <= state.peak) return '';
-  state.peak = l.n; save();
+  if (l.n <= before) return '';
+  if (l.n > state.peak) { state.peak = l.n; save(); }
+  // Blitze und Druckwellen schießen hinter dem Rang-Zeichen hervor
+  const rays = Array.from({ length: 12 }, (_, i) => {
+    const a = (i * 30 + Math.random() * 14) * Math.PI / 180, p = d => [200 + d * Math.cos(a), 200 + d * Math.sin(a)];
+    return `<path class="${i % 3 ? '' : 'gd'}" pathLength="1" style="animation-delay:${200 + (i * 5 % 12) * 55}ms" d="${zigzag(...p(50), ...p(150 + Math.random() * 45), 7, 12)}"/>`;
+  }).join('');
+  const burst = `<svg class="lu-burst" viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="200" r="60"/><circle class="two" cx="200" cy="200" r="60"/>${rays}</svg>`;
   const up = l.rank !== rankOf(before);
-  return `<p class="lu-sys">System</p>${up ? `<div class="lu-rank">${badge(l.rank)}${figure(l.rank.id)}</div>` : badge(l.rank)}
+  return `<p class="lu-sys">System</p><div class="lu-art">${burst}${up ? `<div class="lu-rank">${badge(l.rank)}${figure(l.rank.id)}</div>` : badge(l.rank)}</div>
     <h2 id="luTitle">${up ? `Aufstieg: ${l.rank.name}` : 'Level Up'}</h2>
     <p class="lu-n"><span>${before}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg><b>${l.n}</b></p>
     <p>${up ? `Neu für dein Männchen: ${GEAR[l.rank.id]}.` : 'Du bist stärker als gestern.'} Noch ${nf(l.need - l.rest)} XP bis Level ${l.n + 1}.</p>`;
@@ -417,17 +435,13 @@ const head = (title, sub, extra = '') => `<div class="head"><div><h1>${title}</h
 
 function vDashboard() {
   const t = today(), k = key(t), s = streak(d => ratio(d) >= STRONG), w = weekStats(monday(t)), prev = weekStats(add(monday(t), -7));
-  const left = due(k) - count(k), nnLeft = due(k, 'nn') - count(k, 'nn');
-  const msg = !left ? 'Alles erledigt. Perfekter Tag.'
-    : !nnLeft ? `Höchste Priorität geschafft. Noch ${left} für den perfekten Tag.`
-    : `Noch ${plural(nnLeft, 'Quest', 'Quests')} mit höchster Priorität offen.`;
   const list = CATS.map(c => `<div class="quick ${c.id}">
       <h3>${c.name}${c.habits.some(h => h.free) ? '<small>Training zählt nur, wenn du es machst</small>' : ''}${c.id === 'bm' ? '' : `<i>${c.habits.filter(h => isDone(h.id, k)).length}/${c.habits.length}</i>`}<b>+${XP[c.id]} XP</b></h3>
       <div class="q-list">${c.habits.map(h => `<button class="chk" data-t="${h.id}|${k}" aria-pressed="${isDone(h.id, k)}"><span class="box ${justDone === h.id ? 'pop' : ''}">${CHECK}</span>${h.name}${justDone === h.id ? rowBolt() : ''}</button>`).join('')}</div>
     </div>`).join('');
   return quoteBlock() + head('Dashboard', fmt(t, { weekday: 'long', day: 'numeric', month: 'long' })) + levelPanel() + `
   <section class="focus panel hud ${hitNow() ? `strike ${hitCat}` : ''}">
-    <div class="core" style="--p:${ratio(k).toFixed(2)}">${reactor(k)}<p class="hype ${justDone ? 'pop' : ''}">${hype(ratio(k))}</p><p class="open">${msg}</p><button class="edit" data-edit>Quests bearbeiten</button></div>
+    <div class="core" style="--p:${ratio(k).toFixed(2)}">${reactor(k)}<p class="hype ${justDone ? 'pop' : ''}">${hype(ratio(k))}</p><p class="open ${justDone ? 'pop' : ''}">${push(k)}</p><button class="edit" data-edit>Quests bearbeiten</button></div>
     <div class="quicks">${list}</div>
   </section>
   <section class="stats panel">
@@ -558,7 +572,24 @@ function render() {
   fitQuote();
   mood();
   climb();
+  midPanel();
 }
+/* Ohne Maus (iPhone, iPad) leuchtet der Kasten, der gerade in der Mitte des Bildschirms ist.
+   Ganz oben und ganz unten wandert die Linie mit, damit auch der erste und letzte Kasten drankommt. */
+const noMouse = matchMedia('(hover: none)');
+let midFrame = 0;
+function midPanel() {
+  midFrame = 0;
+  if (!noMouse.matches) return;
+  const h = innerHeight, y = scrollY, rest = document.documentElement.scrollHeight - h - y;
+  const line = Math.max(Math.min(h / 2, h * 0.28 + y), h * 0.8 - rest);
+  const all = [...view.querySelectorAll('.panel')].map(el => { const r = el.getBoundingClientRect(); return { el, off: Math.max(r.top - line, line - r.bottom, 0) }; });
+  const best = Math.min(...all.map(a => a.off));
+  for (const a of all) a.el.classList.toggle('mid', a.off <= best + 1);
+}
+const midSoon = () => { midFrame ||= requestAnimationFrame(midPanel); };
+addEventListener('scroll', midSoon, { passive: true });
+addEventListener('resize', midSoon);
 let toastTimer;
 function toast(text, undo) {
   const el = document.getElementById('toast');

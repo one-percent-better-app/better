@@ -227,8 +227,11 @@ function chime(kind) {
 function sound(kind) {
   if (seen.mute) return;
   try {
+    // iPhone: Ohne diese Zeile schweigt die App, sobald das Telefon auf lautlos steht. Abschalten geht mit „Ton aus“.
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    if (audio?.state === 'closed') audio = null;
     audio ||= new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume?.();
+    audio.resume?.().catch(() => {}); // nach Anruf oder App-Wechsel ist der Ton angehalten
     const t0 = audio.currentTime + 0.02, out = audio.createDynamicsCompressor();
     out.connect(audio.destination);
     const env = (vol, t, dur, attack = 0.005) => {
@@ -245,7 +248,7 @@ function sound(kind) {
     if (CHIME[kind]) chime(kind);
     if (kind === 'boss') chime('bm');
     if (kind === 'boss') [196, 262, 330, 392, 523].forEach((f, i) => { tone(f, 0.7 + i * 0.13, 1, 0.13, 'sawtooth'); tone(f * 2, 0.7 + i * 0.13, 1, 0.06, 'triangle'); });
-    else if (kind === 'level') [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.55, 0.15, 'triangle'));
+    else if (kind === 'level') chime('bm'), [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25 + i * 0.09, 0.7, 0.15, 'triangle'));
     else if (kind === 'badge') [659, 880, 1319].forEach((f, i) => tone(f, i * 0.1, 0.6, 0.12));
   } catch { /* ohne Ton geht es auch */ }
 }

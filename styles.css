@@ -739,8 +739,31 @@ nav .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bm); b
 
 /* Kasten unter der Maus leuchtet sanft auf, die anderen bleiben unverändert. Nur mit Maus, nicht beim Tippen. */
 @media (hover: hover) and (pointer: fine) {
-  main:not(.still) .panel { transition: background-color .25s, border-color .25s, box-shadow .25s; }
   .panel:hover { --panel: #151b1e; --raise: #20282b; border-color: color-mix(in srgb, var(--nn) 42%, var(--line)); box-shadow: 0 0 26px color-mix(in srgb, var(--nn) 13%, transparent); }
   .hud:hover { --m: linear-gradient(var(--nn), var(--nn)); border-color: transparent; }
 }
+main:not(.still) .panel { transition: background-color .25s, border-color .25s, box-shadow .25s; }
+/* Ohne Maus: der Kasten in der Bildschirmmitte (midPanel in app.js), etwas kräftiger, damit man es auf dem Handy sieht */
+.panel.mid { --panel: #151b1e; --raise: #20282b; border-color: color-mix(in srgb, var(--nn) 55%, var(--line)); box-shadow: 0 0 28px color-mix(in srgb, var(--nn) 18%, transparent); }
+.hud.mid { --m: linear-gradient(var(--nn), var(--nn)); border-color: transparent; }
+/* Level Up */
+.levelup:has(.lu-art) { overflow: visible; }
+.levelup:has(.lu-art)[open] { animation: lu-in .55s cubic-bezier(.2, 1.3, .4, 1); }
+.levelup:has(.lu-art)[open]::backdrop { animation: lu-flash .9s ease-out; }
+.lu-art { position: relative; }
+.lu-art > :not(.lu-burst) { position: relative; animation: lu-badge .7s .1s cubic-bezier(.2, 1.5, .4, 1) backwards; filter: drop-shadow(0 0 18px color-mix(in srgb, var(--nn) 60%, transparent)); }
+.lu-burst { position: absolute; left: 50%; top: 50%; width: 460px; height: 460px; margin: -230px 0 0 -230px; overflow: visible; pointer-events: none; }
+.lu-burst circle { fill: none; stroke: var(--nn); stroke-width: 3; opacity: 0; transform-origin: 200px 200px; animation: lu-wave 1.3s .15s ease-out; }
+.lu-burst circle.two { stroke: var(--gd); animation-delay: .45s; }
+.lu-burst path { fill: none; stroke: #9fe0ff; stroke-width: 2.5; stroke-linejoin: round; stroke-dasharray: 1; opacity: 0; filter: drop-shadow(0 0 6px var(--nn)); animation: bolt .8s ease-out backwards; }
+.lu-burst path.gd { stroke: #d9bcff; filter: drop-shadow(0 0 6px var(--gd)); }
+.lu-art ~ h2 { animation: lu-up .5s .45s ease-out backwards; }
+.lu-art ~ .lu-n b { animation: lu-num .7s .8s cubic-bezier(.2, 1.6, .4, 1) backwards; text-shadow: 0 0 22px color-mix(in srgb, var(--nn) 70%, transparent); }
+@keyframes lu-in { from { opacity: 0; transform: scale(.7); } }
+@keyframes lu-flash { from { background: rgb(28 184 255 / .55); } }
+@keyframes lu-badge { from { opacity: 0; transform: scale(2.2); } }
+@keyframes lu-wave { 0% { opacity: .9; transform: scale(.6); } 100% { opacity: 0; transform: scale(3.4); } }
+@keyframes lu-up { from { opacity: 0; transform: translateY(14px); } }
+@keyframes lu-num { from { opacity: 0; transform: scale(2.6); } }
+.lu-n b { display: inline-block; }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
