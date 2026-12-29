@@ -1,0 +1,296 @@
+'use strict';
+/* ---------- Quests mit Extra ----------
+   In der Liste im Konto steht bei der Quest tool: 'reps' (Anzahl mit Rekord) oder tool: 'stretch' (Dehnübungen mit Timer). */
+const repsOf = (id, k) => state.reps[k]?.[id] || 0;
+const bestReps = (id, except) => Object.entries(state.reps).reduce((m, [k, e]) => (k === except ? m : Math.max(m, e[id] || 0)), 0);
+const lastReps = (id, before) => { const k = Object.keys(state.reps).filter(d => d < before && state.reps[d][id]).sort().at(-1); return k ? state.reps[k][id] : 0; };
+function setReps(id, k, n) {
+  if (n) (state.reps[k] ||= {})[id] = n;
+  else if (state.reps[k]) { delete state.reps[k][id]; if (!Object.keys(state.reps[k]).length) delete state.reps[k]; }
+}
+const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.500v11l9-5.500z"/></svg>';
+function toolButton(h, k) {
+  if (h.tool === 'stretch') return `<button class="tool" data-stretch="${h.id}" aria-label="Dehnübungen starten">${PLAY}<span class="long">Übungen</span> starten</button>`;
+  if (!isDone(h.id, k)) return '';
+  const n = repsOf(h.id, k);
+  return `<button class="tool" data-reps="${h.id}" aria-label="Anzahl ändern bei ${h.name}">${n ? `${nf(n)}<span class="long"> geschafft</span>` : 'Anzahl'}</button>`;
+}
+const repBox = document.getElementById('reps');
+function openReps(id) {
+  const h = HABITS.find(x => x.id === id), k = key(today()), best = bestReps(id), last = lastReps(id, k), done = isDone(id, k);
+  repBox.dataset.id = id;
+  repBox.innerHTML = `<h2 id="repTitle">${h.name}</h2><p class="hint">Wie viele hast du geschafft?</p>
+    <form class="rep-form" novalidate><div class="rep-num"><button type="button" class="ghost" data-step="-1" aria-label="Eine weniger">−</button>
+    <input name="n" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="Anzahl" value="${repsOf(id, k) || last || 10}">
+    <button type="button" class="ghost" data-step="1" aria-label="Eine mehr">+</button></div>
+    <p class="rep-best">${best ? `Dein Rekord: <b>${nf(best)}</b>${last ? `, letztes Mal ${nf(last)}` : ''}` : 'Das wird dein erster Rekord.'}</p>
+    <button class="btn">Speichern</button>${done ? '' : '<button type="button" class="ghost" data-plain>Ohne Zahl abhaken</button>'}<button type="button" class="ghost" data-no>Abbrechen</button></form>`;
+  repBox.showModal();
+}
+function saveReps(n) {
+  const id = repBox.dataset.id, k = key(today()), best = bestReps(id, k), rowOf = () => view.querySelector(`[data-t="${id}|${k}"]`);
+  repBox.close();
+  if (n) setReps(id, k, n);
+  if (isDone(id, k)) { save(); holdRow(rowOf, render); } else toggle(id, k);
+  if (n && best && n > best) toast(`Neuer Rekord: ${nf(n)} Stück. Vorher waren es ${nf(best)}.`);
+}
+repBox.addEventListener('click', e => {
+  if (e.target === repBox) return repBox.close();
+  const b = e.target.closest('button'), f = repBox.querySelector('form');
+  if (!b) return;
+  if (b.dataset.step) f.n.value = Math.min(9999, Math.max(1, (parseInt(f.n.value, 10) || 0) + +b.dataset.step));
+  else if ('plain' in b.dataset) saveReps(0);
+  else if ('no' in b.dataset) repBox.close();
+});
+repBox.addEventListener('close', () => setTimeout(nextParty, 400));
+repBox.addEventListener('submit', e => {
+  e.preventDefault();
+  const n = parseInt(e.target.n.value, 10);
+  if (n > 0) saveReps(Math.min(n, 9999)); else e.target.n.select();
+});
+
+/* ---------- Dehnübungen ----------
+   Vom Nutzer bestätigte Liste, Reihenfolge nach seinem Video. Nr. 3 macht er im Stehen statt im Sitzen.
+   sides: je Seite eine Runde. far = hinteres Bein/Arm (dunkler), body = vorne, hot = was gedehnt wird (blau). Boden ist y = 120. */
+const VIDEO = 'https://www.youtube.com/watch?v=qL8AertTaSk';
+const HOLD_SEC = 30, READY_SEC = 8;
+const EX = [
+  { name: 'Tiefe Hocke', text: 'Geh ganz tief in die Hocke. Beide Füße bleiben komplett am Boden.', head: [120, 41],
+    far: 'M84 101L124 80 104 116H122', body: 'M80 100L104 58M104 58L126 72 146 62M80 100L117 86 97 116H115', hot: 'M80 100L117 86' },
+  { name: 'Fersensitz', text: 'Setz dich auf deine Fersen, Knie und Füße nebeneinander. Lehn dich leicht zurück.', head: [80, 34],
+    body: 'M88 100L82 54M82 54L68 78 62 102M88 100L128 112 82 116 66 117', hot: 'M88 100L128 112' },
+  { name: 'Vorbeuge im Stehen', text: 'Beine gestreckt lassen, Oberkörper nach unten. Versuch, deine Füße zu berühren.', head: [127, 100],
+    far: 'M92 58L98 88 102 115H118', body: 'M88 56L118 82M118 82L118 98 111 112M88 56L91 86 94 115H110', hot: 'M88 56L91 86 94 112' },
+  { name: 'Frosch', text: 'Geh auf die Knie und schieb sie weit auseinander. Po langsam nach hinten, Unterarme auf den Boden.', head: [100, 88],
+    far: 'M92 64H108', body: 'M92 64L46 114M108 64L154 114M84 84L74 114 88 116M116 84L126 114 112 116M84 84H116M92 64L84 84M108 64L116 84', hot: 'M92 64L46 114M108 64L154 114', arrows: 'M30 104H16M21 99L16 104 21 109M170 104H184M179 99L184 104 179 109' },
+  { name: 'Taube', sides: ['Linkes Bein vorne', 'Rechtes Bein vorne'], text: 'Vorderes Bein angewinkelt ablegen, das andere nach hinten strecken. Oberkörper nach vorne legen.', head: [148, 86],
+    far: 'M86 102L48 112 14 117', body: 'M88 102L128 82M128 82L140 113 166 116M88 102L128 113 98 118', hot: 'M88 102L128 113' },
+  { name: 'Wade und Achillessehne', sides: ['Linkes Bein hinten', 'Rechtes Bein hinten'], text: 'Stütz dich vorne ab. Die hintere Ferse bleibt am Boden, beide Füße zeigen nach vorne.', head: [129, 20], wall: 'M174 10V120',
+    far: 'M92 66L128 84 124 116H140', body: 'M90 66L118 34M118 34L144 50 169 46M90 66L64 92 38 116H54', hot: 'M64 92L38 116' },
+  { name: 'Oberschenkel an der Wand', ready: 12, sides: ['Linkes Bein an der Wand', 'Rechtes Bein an der Wand'], text: 'Knie vor die Wand, Unterschenkel nach oben. Richte dich langsam auf. Ein Kissen unter dem Knie hilft.', head: [92, 18], wall: 'M34 10V120', pillow: true,
+    far: 'M86 76L126 80 124 116H142', body: 'M86 76L88 34M88 34L106 58 122 76M86 76L58 110 44 74 44 58', hot: 'M86 76L58 110' },
+];
+// Gezeichnet ist die rechte Körperseite (Blick nach rechts), für links wird gespiegelt
+const ROUNDS = EX.flatMap((x, n) => (x.sides || ['']).map((side, s) => ({ ...x, n, side, flip: x.sides && !s, ready: x.ready || READY_SEC })));
+const exArt = (x, flip) => `<svg class="ex-art" viewBox="0 0 200 126" aria-hidden="true"><g ${flip ? 'transform="matrix(-1 0 0 1 200 0)"' : ''}>
+  <path class="ex-floor" d="M4 122H196${x.wall || ''}"/>${x.pillow ? '<rect class="ex-pillow" x="46" y="113" width="32" height="8" rx="4"/>' : ''}
+  ${x.far ? `<path class="ex-far" d="${x.far}"/>` : ''}<g class="ex-breath"><path d="${x.body}"/><path class="ex-hot" d="${x.hot}"/><circle cx="${x.head[0]}" cy="${x.head[1]}" r="10"/></g>
+  ${x.arrows ? `<path class="ex-arrow" d="${x.arrows}"/>` : ''}</g></svg>`;
+
+const sBox = document.getElementById('stretch');
+let run = null, sTimer, wake = null, leftAt = null; // leftAt: heute abgebrochen bei Runde i
+const mmss = s => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
+const total30 = Math.round(ROUNDS.reduce((s, r) => s + HOLD_SEC + r.ready, 0) / 60);
+function openStretch(id) {
+  sBox.dataset.id = id;
+  drawIntro();
+  sBox.showModal(); sBox.scrollTop = 0;
+  if (seen.music !== 'aus') loop(seen.music || 'lofi').catch(() => {});
+}
+function drawIntro() {
+  const more = leftAt && leftAt.day === key(today()) && leftAt.i > 0 ? leftAt.i : 0, now = seen.music || 'lofi';
+  sBox.className = 'stretch intro';
+  sBox.innerHTML = `<div class="st-top"><h2 id="stTitle">Dehnen</h2><button class="ghost" data-s="close">Schließen</button></div>
+    <p class="hint">${ROUNDS.length} Runden mit je ${HOLD_SEC} Sekunden, zusammen etwa ${total30} Minuten.</p>
+    <ol class="ex-list">${EX.map(x => `<li>${exArt(x)}<div><b>${x.name}</b><small>${x.sides ? `Links und rechts je ${HOLD_SEC} Sekunden` : `${HOLD_SEC} Sekunden`}</small></div></li>`).join('')}</ol>
+    <fieldset class="music"><legend>Musik</legend>${Object.entries(MUSIC).map(([m, x]) => `<button type="button" data-music="${m}" aria-pressed="${m === now}">${x.name}</button>`).join('')}<button type="button" data-music="aus" aria-pressed="${now === 'aus'}">Keine</button>
+    <p class="hint">${seen.mute ? 'Der Ton der App ist gerade aus. <button type="button" class="textlink" data-s="unmute">Ton einschalten</button>' : 'Tippe zum Reinhören. Mit „Keine“ läuft Spotify weiter.'}</p></fieldset>
+    <div class="st-go">${more ? `<button class="btn" data-s="more">Weiter ab Runde ${more + 1}</button><button class="ghost" data-s="start">Von vorne</button>` : '<button class="btn" data-s="start">Los geht’s</button>'}
+    <a href="${VIDEO}" target="_blank" rel="noopener">Video ansehen</a></div>`;
+}
+function startRun(i) {
+  run = { i, phase: 'ready', left: ROUNDS[i].ready, paused: false, last: performance.now(), said: 0 };
+  audioOn(); playMusic(seen.music || 'lofi', 0.35); stayAwake(); drawRun();
+  clearInterval(sTimer); sTimer = setInterval(tick, 100);
+}
+function drawRun() {
+  const r = ROUNDS[run.i], hold = run.phase === 'hold';
+  sBox.className = `stretch run ${run.phase} ${run.paused ? 'paused' : ''}`;
+  sBox.innerHTML = `<div class="st-top"><p>Runde ${run.i + 1} von ${ROUNDS.length}</p><button class="ghost" data-s="close">Beenden</button></div>
+    <div class="st-bar" aria-hidden="true">${ROUNDS.map((_, i) => `<i class="${i < run.i ? 'done' : i === run.i ? 'now' : ''}"></i>`).join('')}</div>
+    <div class="st-main">${exArt(r, r.flip)}<div class="st-text"><p class="st-phase">${hold ? 'Halten' : `${run.i ? 'Wechseln' : 'Mach dich bereit'}, los in <span></span>`}</p><h2 id="stTitle">${r.name}</h2><p class="st-side">${r.side}</p><p class="st-how">${r.text}</p></div></div>
+    <div class="st-clock" role="timer"><svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="72"/><circle class="st-ring" cx="80" cy="80" r="72" pathLength="1"/></svg><b></b><small>Sekunden</small></div>
+    <div class="st-ctl"><button class="ghost" data-s="prev" ${run.i ? '' : 'disabled'} aria-label="Runde zurück"><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg></button>
+    <button class="btn" data-s="pause">${run.paused ? 'Weiter' : 'Pause'}</button><button class="ghost" data-s="next" aria-label="Überspringen"><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></button></div>`;
+  showTime();
+}
+function showTime() {
+  // Im Kreis stehen immer die 30 Sekunden (Wunsch des Nutzers). Die Zeit zum Wechseln läuft nur klein im Text darüber.
+  const s = Math.max(0, Math.ceil(run.left)), hold = run.phase === 'hold';
+  sBox.querySelector('.st-clock b').textContent = hold ? s : HOLD_SEC;
+  sBox.querySelector('.st-ring').style.strokeDashoffset = hold ? 1 - Math.max(0, run.left) / HOLD_SEC : 0;
+  if (!hold) sBox.querySelector('.st-phase span').textContent = s;
+}
+function tick() {
+  if (!run) return;
+  const now = performance.now(), dt = (now - run.last) / 1000;
+  run.last = now;
+  if (run.paused) return;
+  run.left -= dt;
+  const s = Math.ceil(run.left);
+  if (s <= 3 && s >= 1 && run.said !== s) { run.said = s; beep(660, 0.12, 0.16); }
+  if (run.left > 0) return showTime();
+  if (run.phase === 'ready') { run.phase = 'hold'; run.left = HOLD_SEC; run.said = 0; beep(1175, 0.7, 0.3); musicLevel(1); drawRun(); }
+  else if (run.i + 1 < ROUNDS.length) { beep(784, 0.8, 0.3); beep(1047, 0.8, 0.22, 0.12); goTo(run.i + 1); }
+  else finish();
+}
+function goTo(i) { Object.assign(run, { i, phase: 'ready', left: ROUNDS[i].ready, said: 0, last: performance.now() }); musicLevel(0.35); drawRun(); }
+function setPause(p) {
+  if (!run || run.paused === p) return;
+  run.paused = p; run.last = performance.now();
+  if (p) musicLevel(0); else { audioOn(); playMusic(seen.music || 'lofi', run.phase === 'hold' ? 1 : 0.35); stayAwake(); }
+  drawRun(); sBox.querySelector('[data-s=pause]').focus();
+}
+function finish() {
+  const id = sBox.dataset.id, k = key(today());
+  run = null; leftAt = null;
+  sBox.close();
+  if (!isDone(id, k)) toggle(id, k); else toast('Dehnen geschafft. Stark.');
+}
+// Der Bildschirm soll beim Dehnen nicht ausgehen
+async function stayAwake() {
+  try { if (!wake || wake.released) wake = await navigator.wakeLock?.request('screen'); if (!run) { wake?.release(); wake = null; } } catch { /* dann eben nicht */ }
+}
+document.addEventListener('visibilitychange', () => { if (!sBox.open) return; if (document.hidden) setPause(true); }); // die Musik stoppt dabei über dropAudio
+sBox.addEventListener('close', () => {
+  if (run) leftAt = { day: key(today()), i: run.i };
+  setTimeout(nextParty, 400);
+  run = null; clearInterval(sTimer); stopMusic(); restSoon(); wake?.release().catch(() => {}); wake = null;
+});
+sBox.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.music) {
+    seen.music = b.dataset.music; keepSeen();
+    for (const x of sBox.querySelectorAll('[data-music]')) x.setAttribute('aria-pressed', x === b);
+    audioOn(); playMusic(seen.music, 1);
+  }
+  const s = b.dataset.s;
+  if (s === 'close') sBox.close();
+  else if (s === 'start') startRun(0);
+  else if (s === 'more') startRun(leftAt.i);
+  else if (s === 'pause') setPause(!run.paused);
+  else if (s === 'prev') { goTo(run.i - 1); }
+  else if (s === 'next') { run.i + 1 < ROUNDS.length ? goTo(run.i + 1) : sBox.close(); }
+  else if (s === 'unmute') { seen.mute = false; keepSeen(); showMute(); drawIntro(); }
+});
+
+/* ---------- Musik ----------
+   Kurze Stücke, die sich nahtlos wiederholen. Sie werden auf dem Gerät berechnet, es gibt also keine fremden Aufnahmen und keine Downloads. */
+const hz = n => 440 * 2 ** ((n - 69) / 12); // Notennummer in Tonhöhe
+const MUSIC = {
+  lofi: { name: 'Lo-Fi', bpm: 76, bars: 8, hall: 0.22, play(m) {
+    const chords = [[53, 60, 64, 69], [52, 59, 62, 67], [50, 57, 60, 65], [48, 55, 59, 64], [53, 60, 64, 69], [55, 59, 62, 65], [57, 60, 64, 67], [55, 59, 62, 65]];
+    const tune = [[0.5, 76], [1.5, 72], [2.5, 69], [5, 71], [6.5, 67], [9, 72], [10.5, 69], [12, 67], [14, 64], [16.5, 72], [17.5, 76], [19, 74], [21, 71], [24.5, 72], [26, 69], [27, 67], [29, 69], [30.5, 71]];
+    chords.forEach((c, i) => {
+      const t = i * 4;
+      c.forEach((n, j) => { m.keys(n, t + j * 0.03, 2.4, 0.085); m.keys(n, t + 2.5 + j * 0.02, 1.4, 0.055); });
+      m.bass(c[0] - 12, t, 1.6, 0.26); m.bass(c[0] - 12, t + 2.5, 1.1, 0.2);
+      m.kick(t, 0.5); m.kick(t + 2.5, 0.4); m.snare(t + 1, 0.15); m.snare(t + 3, 0.15);
+      for (let h = 0; h < 8; h++) m.hat(t + h / 2 + (h % 2 ? 0.09 : 0), h % 2 ? 0.026 : 0.045);
+    });
+    tune.forEach(([t, n]) => m.keys(n, t, 1.3, 0.075));
+  } },
+  ruhe: { name: 'Ruhig', bpm: 60, bars: 8, hall: 0.7, play(m) {
+    [[45, 57, 60, 64, 71], [41, 57, 60, 65, 69], [48, 55, 60, 64, 67], [43, 55, 59, 62, 69]].forEach((c, i) => c.forEach((n, j) => m.pad(n, i * 8, 9.5, j ? 0.05 : 0.09)));
+    [[1, 76], [3, 83], [5.5, 79], [9, 77], [11.5, 84], [14, 81], [17, 79], [19.5, 76], [22, 84], [25, 74], [27, 81], [29.5, 79]].forEach(([t, n]) => m.bell(n, t, 3.5, 0.06));
+  } },
+  wave: { name: 'Synthwave', bpm: 96, bars: 8, hall: 0.25, play(m) {
+    [[45, 57, 60, 64], [41, 57, 60, 65], [48, 55, 60, 64], [43, 55, 59, 62]].forEach((c, i) => {
+      for (let b = 0; b < 8; b++) {
+        const t = i * 8 + b;
+        m.kick(t, 0.5); if (b % 2) m.snare(t, 0.17); m.hat(t + 0.5, 0.05);
+        m.saw(c[0] - 12, t, 0.42, 0.17, 700); m.saw(c[0] - 12, t + 0.5, 0.42, 0.13, 520);
+        for (let s = 0; s < 4; s++) m.saw(c[1 + (b * 4 + s) % 3] + (s === 3 ? 24 : 12), t + s / 4, 0.2, 0.045, 1500 + 900 * Math.sin((t * 4 + s) / 20));
+      }
+      c.slice(1).forEach(n => m.pad(n, i * 8, 8.3, 0.04));
+    });
+  } },
+  piano: { name: 'Klavier', bpm: 72, bars: 8, hall: 0.4, play(m) {
+    [[48, 55, 64, 67], [43, 55, 62, 71], [45, 57, 64, 72], [41, 53, 60, 69], [48, 55, 64, 72], [43, 55, 62, 67], [41, 53, 60, 65], [43, 55, 59, 62]].forEach((c, i) => {
+      const t = i * 4;
+      m.piano(c[0], t, 4, 0.17); m.piano(c[0] - 12, t, 4, 0.09);
+      [1, 2, 3, 2, 1, 2, 3, 2].forEach((j, s) => m.piano(c[j], t + s / 2, 2, s % 4 ? 0.065 : 0.09));
+    });
+    [[0, 79], [2, 76], [3, 74], [4, 74], [7, 71], [8, 76], [10, 72], [11, 74], [12, 72], [16, 79], [18, 84], [19, 83], [20, 79], [23, 74], [24, 77], [26, 76], [27, 74], [28, 74], [30, 71]].forEach(([t, n]) => m.piano(n, t, 3, 0.13));
+  } },
+};
+const loops = {};
+// Rechnet ein Stück einmal aus. Der Nachklang vom Ende wird auf den Anfang gelegt, damit man die Wiederholung nicht hört.
+const loop = name => loops[name] ||= (async () => {
+  const x = MUSIC[name], beat = 60 / x.bpm, len = Math.round(x.bars * 4 * beat * RATE), tail = 4 * RATE;
+  const c = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, len + tail, RATE), bus = c.createGain(), hall = c.createConvolver(), wet = c.createGain();
+  const ir = c.createBuffer(2, 2.6 * RATE, RATE);
+  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0, l = 0; i < d.length; i++) { l += 0.3 * (Math.random() * 2 - 1 - l); d[i] = l * Math.min(1, i / 600) * (1 - i / d.length) ** 3; } }
+  hall.buffer = ir; wet.gain.value = x.hall; bus.connect(c.destination); bus.connect(hall); hall.connect(wet); wet.connect(c.destination);
+  const noise = c.createBuffer(1, RATE, RATE), nd = noise.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  // Ein Klang: Quelle, wahlweise Filter, Hüllkurve. Zeiten in Schlägen, Dauer in Sekunden
+  const put = (src, t, dur, vol, attack, cut, type = 'lowpass') => {
+    const g = c.createGain(), s = t * beat;
+    g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(vol, s + attack); g.gain.exponentialRampToValueAtTime(vol * 0.001, s + dur);
+    if (cut) { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = cut; src.connect(f); f.connect(g); } else src.connect(g);
+    g.connect(bus); src.start(s); src.stop(s + dur + 0.05);
+  };
+  const osc = (type, f, off = 0) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = off; return o; };
+  const hiss = () => { const n = c.createBufferSource(); n.buffer = noise; n.loop = true; return n; };
+  x.play({
+    keys(n, t, d, v) { put(osc('sine', hz(n)), t, d, v, 0.012); put(osc('sine', hz(n) * 2, 4), t, d * 0.6, v * 0.35, 0.008); put(osc('triangle', hz(n), -5), t, d * 0.8, v * 0.4, 0.015, 1400); },
+    piano(n, t, d, v) { [1, 2, 3, 4, 5].forEach((h, i) => put(osc('sine', hz(n) * h * (1 + 0.0004 * h * h)), t, d / (1 + i * 0.55), v * [1, 0.45, 0.2, 0.12, 0.06][i], 0.005)); },
+    bell(n, t, d, v) { put(osc('sine', hz(n)), t, d, v, 0.02); put(osc('sine', hz(n) * 2.76), t, d * 0.35, v * 0.2, 0.01); },
+    bass(n, t, d, v) { put(osc('sine', hz(n)), t, d, v, 0.015); put(osc('triangle', hz(n) * 2), t, d * 0.7, v * 0.28, 0.015, 700); },
+    saw(n, t, d, v, cut) { put(osc('sawtooth', hz(n), 6), t, d, v, 0.006, cut); put(osc('sawtooth', hz(n), -6), t, d, v, 0.006, cut); },
+    pad(n, t, d, v) {
+      const s = t * beat, g = c.createGain(), f = c.createBiquadFilter();
+      g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(v, s + d * beat * 0.3); g.gain.setValueAtTime(v, s + d * beat * 0.7); g.gain.linearRampToValueAtTime(0, s + d * beat);
+      f.type = 'lowpass'; f.frequency.value = 900; f.connect(g); g.connect(bus);
+      [-7, 0, 7].forEach(o => { const w = osc('sawtooth', hz(n), o); w.connect(f); w.start(s); w.stop(s + d * beat + 0.05); });
+    },
+    kick(t, v) { const o = osc('sine', 120), s = t * beat; o.frequency.setValueAtTime(130, s); o.frequency.exponentialRampToValueAtTime(46, s + 0.12); put(o, t, 0.3, v, 0.004); },
+    snare(t, v) { put(hiss(), t, 0.2, v, 0.004, 1900, 'bandpass'); put(osc('triangle', 190), t, 0.11, v * 0.7, 0.003); },
+    hat(t, v) { put(hiss(), t, 0.06, v, 0.002, 7500, 'highpass'); },
+  });
+  const raw = await c.startRendering(), out = c.createBuffer(2, len, RATE);
+  let sum = 0, peak = 0;
+  for (let ch = 0; ch < 2; ch++) {
+    const a = raw.getChannelData(ch), b = out.getChannelData(ch);
+    for (let i = 0; i < len; i++) { b[i] = a[i] + (i < tail ? a[len + i] : 0); sum += b[i] * b[i]; peak = Math.max(peak, Math.abs(b[i])); }
+  }
+  const k = Math.min(0.1 / Math.sqrt(sum / len / 2), 0.85 / peak); // alle Stücke etwa gleich laut
+  for (let ch = 0; ch < 2; ch++) { const b = out.getChannelData(ch); for (let i = 0; i < len; i++) b[i] *= k; }
+  return out;
+})().catch(e => { delete loops[name]; throw e; });
+
+let tune = null, wanted = ''; // laufendes Stück
+function audioOn() {
+  if (seen.mute) return;
+  // Nur mit Musik aus der App hält Spotify an, bei „Keine“ läuft es weiter
+  try { openAudio(seen.music !== 'aus'); } catch { /* ohne Ton geht es auch */ }
+}
+function stopMusic(sec = 0.6) {
+  wanted = '';
+  if (!tune) return;
+  const { src, gain } = tune; tune = null;
+  gain.gain.setTargetAtTime(0, audio.currentTime, sec / 4); src.stop(audio.currentTime + sec * 1.5);
+}
+let musicVol = 1;
+function musicLevel(v) { musicVol = v; tune?.gain.gain.setTargetAtTime(v, audio.currentTime, 0.35); }
+async function playMusic(name, vol) {
+  musicVol = vol;
+  if (seen.mute || name === 'aus' || !MUSIC[name]) return stopMusic();
+  if (tune?.name === name) return musicLevel(vol);
+  stopMusic(0.4); wanted = name;
+  try {
+    const buf = await loop(name);
+    if (wanted !== name || !sBox.open || !audio) return; // inzwischen anders gewählt oder geschlossen
+    const src = audio.createBufferSource(), gain = audio.createGain();
+    src.buffer = buf; src.loop = true; gain.gain.value = 0; src.connect(gain); gain.connect(audio.destination); src.start();
+    tune = { name, src, gain }; musicLevel(musicVol);
+  } catch { /* ohne Musik geht es auch */ }
+}
+function beep(f, dur, vol, wait = 0) {
+  if (seen.mute || !audio) return;
+  const t = audio.currentTime + wait, o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + dur + 0.05);
+}

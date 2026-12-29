@@ -7,7 +7,7 @@ let CATS = [], HABITS = [], ALL = [];
 // beast: gehört in den roten "Beast Mode". free: zählt nur an Tagen, an denen es abgehakt ist (z. B. Training). log: siehe quests.js
 function useHabits(list) {
   const groups = Array.isArray(list) ? list.filter(c => ['nn', 'gd', 'old'].includes(c.id) && Array.isArray(c.habits)) : [];
-  ALL = groups.flatMap(c => c.habits.filter(h => /^[\w-]+$/.test(h.id)).map(h => ({ id: h.id, name: esc(String(h.name)), free: !!h.free,
+  ALL = groups.flatMap(c => c.habits.filter(h => /^[\w-]+$/.test(h.id)).map(h => ({ id: h.id, name: esc(String(h.name)), free: !!h.free, tool: ['reps', 'stretch'].includes(h.tool) ? h.tool : '',
     cat: h.beast ? 'bm' : c.id === 'old' ? (h.cat === 'nn' ? 'nn' : 'gd') : c.id, gone: c.id === 'old', log: Array.isArray(h.log) ? h.log : [] })));
   HABITS = ['bm', 'nn', 'gd'].flatMap(id => ALL.filter(h => h.cat === id && !h.gone));
   CATS = ['bm', 'nn', 'gd'].map(id => ({ id, name: CAT_NAMES[id], habits: HABITS.filter(h => h.cat === id) })).filter(c => c.habits.length);
@@ -42,12 +42,12 @@ function levelFrom(xp) {
 
 /* ---------- Speicher ---------- */
 const KEY = 'one-percent-better-v1';
-let state = { done: {}, wins: [], journal: {}, peak: 0 }; // peak = höchstes schon gefeiertes Level
+let state = { done: {}, wins: [], journal: {}, reps: {}, peak: 0 }; // peak = höchstes schon gefeiertes Level
 let storageOk = true;
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && typeof s === 'object') state = { done: s.done || {}, wins: s.wins || [], journal: s.journal || {}, peak: s.peak || 0 };
+    if (s && typeof s === 'object') state = { done: s.done || {}, wins: s.wins || [], journal: s.journal || {}, reps: s.reps || {}, peak: s.peak || 0 };
   } catch { storageOk = false; }
   loadSync();
   if (HABITS.length) state.peak ||= level().n;
@@ -437,7 +437,7 @@ function vDashboard() {
   const t = today(), k = key(t), s = streak(d => ratio(d) >= STRONG), w = weekStats(monday(t)), prev = weekStats(add(monday(t), -7));
   const list = CATS.map(c => `<div class="quick ${c.id}">
       <h3>${c.name}${c.habits.some(h => h.free) ? '<small>Training zählt nur, wenn du es machst</small>' : ''}${c.id === 'bm' ? '' : `<i>${c.habits.filter(h => isDone(h.id, k)).length}/${c.habits.length}</i>`}<b>+${XP[c.id]} XP</b></h3>
-      <div class="q-list">${c.habits.map(h => `<button class="chk" data-t="${h.id}|${k}" aria-pressed="${isDone(h.id, k)}"><span class="box ${justDone === h.id ? 'pop' : ''}">${CHECK}</span>${h.name}${justDone === h.id ? rowBolt() : ''}</button>`).join('')}</div>
+      <div class="q-list">${c.habits.map(h => `${h.tool ? '<div class="q-tool">' : ''}<button class="chk" data-t="${h.id}|${k}" aria-pressed="${isDone(h.id, k)}"><span class="box ${justDone === h.id ? 'pop' : ''}">${CHECK}</span>${h.name}${justDone === h.id ? rowBolt() : ''}</button>${h.tool ? `${toolButton(h, k)}</div>` : ''}`).join('')}</div>
     </div>`).join('');
   return quoteBlock() + head('Dashboard', fmt(t, { weekday: 'long', day: 'numeric', month: 'long' })) + levelPanel() + `
   <section class="focus panel hud ${hitNow() ? `strike ${hitCat}` : ''}">
@@ -560,7 +560,7 @@ let shownDay = key(today());
    Würde alles neu aufgebaut, springt die Seite auf dem iPhone beim Abhaken weg. */
 function patch(old, neu) {
   if (old.isEqualNode(neu)) return;
-  if (old.nodeType !== 1 || old.nodeName !== neu.nodeName || !old.matches('#view, .two, .focus, .quicks, .quick, .q-list, .chk, .gridwrap, .gridwrap :is(table, tbody, tr, td, .cell)')) return old.replaceWith(neu);
+  if (old.nodeType !== 1 || old.nodeName !== neu.nodeName || !old.matches('#view, .two, .focus, .quicks, .quick, .q-list, .q-tool, .chk, .gridwrap, .gridwrap :is(table, tbody, tr, td, .cell)')) return old.replaceWith(neu);
   if (neu.classList.contains('strike')) { old.classList.remove('strike'); void old.offsetWidth; } // Blitz neu starten
   if (old !== view) for (const n of new Set([...old.getAttributeNames(), ...neu.getAttributeNames()]))
     neu.hasAttribute(n) ? old.setAttribute(n, neu.getAttribute(n)) : old.removeAttribute(n);
@@ -666,6 +666,7 @@ function toggle(id, k) {
   const list = state.done[k] || [], on = !list.includes(id), before = ratio(k), cat = HABITS.find(h => h.id === id)?.cat, beast = cat === 'bm', oldLevel = level().n, oldSteps = steps();
   state.done[k] = on ? [...list, id] : list.filter(x => x !== id);
   if (!state.done[k].length) delete state.done[k];
+  if (!on) setReps(id, k, 0);
   save();
   if (steps() !== oldSteps) climbFrom ??= oldSteps;
   hitAt = on && cat ? Date.now() : 0; hitCat = cat;
@@ -688,7 +689,13 @@ function toggle(id, k) {
 view.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.t) toggle(...b.dataset.t.split('|'));
+  if (b.dataset.t) {
+    const [id, k] = b.dataset.t.split('|');
+    // Liegestütze: erst nach der Anzahl fragen, dann abhaken
+    if (b.matches('.q-tool .chk[aria-pressed=false]') && HABITS.find(h => h.id === id)?.tool === 'reps') openReps(id); else toggle(id, k);
+  }
+  else if (b.dataset.reps) openReps(b.dataset.reps);
+  else if (b.dataset.stretch) openStretch(b.dataset.stretch);
   else if ('edit' in b.dataset) openQuests();
   else if (b.dataset.r) {
     reviewStart = add(reviewWeek(), +b.dataset.r);

@@ -140,7 +140,7 @@ function celebrateAll(before) {
 }
 function nextParty() {
   const d = document.getElementById('levelup');
-  if (d.open || !party.length) return;
+  if (d.open || !party.length || sBox.open || repBox.open) return; // beim Dehnen nicht stören, danach geht es weiter
   const [kind, cls, html] = party.shift();
   d.className = `levelup ${cls}`;
   d.innerHTML = `${html}<form method="dialog"><button>Weiter</button></form>`;
@@ -164,7 +164,31 @@ function dress(pose, rank) {
 const figure = rank => `<svg class="fig stairs" viewBox="-26 -66 52 70" aria-hidden="true"><g class="hero"><g class="proud">${dress(POSES.proud, rank)}</g></g></svg>`;
 
 /* ---------- Töne ---------- */
-let audio;
+let audio, restTimer;
+/* iPhone: 'ambient' läuft neben Spotify und Co., schweigt aber bei Lautlos. 'playback' kommt auch bei Lautlos, hält dafür andere Musik an.
+   Beides zusammen lässt das iPhone bei Web-Apps nicht zu. Normal ist 'ambient', umstellen geht im Konto-Fenster (seen.loud). */
+const setSession = own => { try { if (navigator.audioSession) navigator.audioSession.type = own || seen.loud ? 'playback' : 'ambient'; } catch { /* egal */ } };
+function openAudio(own = false) {
+  clearTimeout(restTimer);
+  setSession(own);
+  // Nach Spotify, Anruf oder App-Wechsel hängt der alte Ton oft fest ('interrupted'), dann hilft nur ein neuer
+  if (audio && !['running', 'suspended'].includes(audio.state)) dropAudio();
+  audio ||= new (window.AudioContext || window.webkitAudioContext)();
+  audio.resume?.().catch(() => {});
+}
+function dropAudio() {
+  clearTimeout(restTimer);
+  if (!audio) return;
+  const old = audio;
+  audio = null; ringing = null; tune = null; wanted = '';
+  if (old.state !== 'closed') old.close().catch(() => {});
+}
+// Nach dem letzten Ton wieder freigeben, sonst hält die App beim nächsten Öffnen fremde Musik an
+function restSoon() {
+  clearTimeout(restTimer);
+  restTimer = setTimeout(() => { if (!sBox.open) dropAudio(); }, 5000);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) dropAudio(); });
 /* Ton beim Abhaken: tiefer Kino-Schlag und heller System-Ton zusammen, vom Nutzer ausgesucht (ton/hoerprobe.html, Nr. 7).
    Rot: Schlag und System-Ton voll. Blau: System-Ton mit nur leichtem, kurzem Schlag. Lila: nur der System-Ton, leiser und kürzer.
    hit: Stärke des Schlags, len: seine Länge
@@ -227,11 +251,7 @@ function chime(kind) {
 function sound(kind) {
   if (seen.mute) return;
   try {
-    // iPhone: Ohne diese Zeile schweigt die App, sobald das Telefon auf lautlos steht. Abschalten geht mit „Ton aus“.
-    if (navigator.audioSession) navigator.audioSession.type = 'playback';
-    if (audio?.state === 'closed') audio = null;
-    audio ||= new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume?.().catch(() => {}); // nach Anruf oder App-Wechsel ist der Ton angehalten
+    openAudio(); restSoon();
     const t0 = audio.currentTime + 0.02, out = audio.createDynamicsCompressor();
     out.connect(audio.destination);
     const env = (vol, t, dur, attack = 0.005) => {
@@ -259,6 +279,17 @@ function showMute() {
 }
 muteBtn.addEventListener('click', () => { seen.mute = !seen.mute; keepSeen(); showMute(); sound('nn'); });
 showMute();
+setSession(false);
+// Nur auf iPhone und iPad: Ton auch bei Lautlos
+function drawLoud() {
+  const el = document.getElementById('loud');
+  if (el && navigator.audioSession && noMouse.matches) el.innerHTML = `<h3>Ton</h3><p class="hint">${seen.loud ? 'Der Ton kommt auch bei Lautlos. Andere Musik, zum Beispiel Spotify, hält dabei an.' : 'Andere Musik, zum Beispiel Spotify, läuft weiter. Bei Lautlos bleibt die App still.'}</p>
+    <div class="ac-row"><button type="button" class="ghost" data-loud>${seen.loud ? 'Andere Musik weiterlaufen lassen' : 'Ton auch bei Lautlos'}</button></div>`;
+}
+document.getElementById('account').addEventListener('click', e => {
+  if (!e.target.closest('[data-loud]')) return;
+  seen.loud = !seen.loud; keepSeen(); dropAudio(); drawLoud(); sound('nn');
+});
 
 /* ---------- Wochenrückblick ---------- */
 let reviewStart = null; // null = passende Woche selbst wählen

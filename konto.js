@@ -26,7 +26,7 @@ async function saveBackup() {
   return true;
 }
 const isDay = k => /^\d{4}-\d\d-\d\d$/.test(k);
-const cleanQuest = h => ({ id: h.id, name: String(h.name).slice(0, 80), ...(h.free && { free: true }), ...(h.beast && { beast: true }), ...(['nn', 'gd'].includes(h.cat) && { cat: h.cat }),
+const cleanQuest = h => ({ id: h.id, name: String(h.name).slice(0, 80), ...(h.free && { free: true }), ...(h.beast && { beast: true }), ...(['reps', 'stretch'].includes(h.tool) && { tool: h.tool }), ...(['nn', 'gd'].includes(h.cat) && { cat: h.cat }),
   ...(Array.isArray(h.log) && { log: h.log.filter(l => Array.isArray(l) && isDay(l[0]) && ['bm', 'nn', 'gd', '-'].includes(l[1])).map(l => [l[0], l[1], l[2] ? 1 : 0]) }) });
 // Nur bekannte Einträge annehmen, alles andere in der Datei wird übergangen
 function readBackup(text) {
@@ -37,6 +37,7 @@ function readBackup(text) {
     const [kind, a, b, c, more] = k.split('|');
     if (more !== undefined) continue;
     if (kind === 'd' && isDay(a) && /^[\w-]+$/.test(b) && c === undefined && v === true) items[k] = true;
+    else if (kind === 'r' && isDay(a) && /^[\w-]+$/.test(b) && c === undefined && Number.isInteger(v) && v > 0) items[k] = v;
     else if (kind === 'j' && isDay(a) && /^[012]$/.test(c)) {
       if (b === 'ok' && v === true) items[k] = true;
       else if ((b === 'wins' || b === 'plan') && typeof v === 'string' && v) items[k] = v;
@@ -59,7 +60,7 @@ function missing(b) {
   const have = new Set((now.habits || []).flatMap(g => (g.habits || []).map(h => h.id)));
   const quests = b.habits.map(g => ({ ...g, habits: g.habits.filter(h => !have.has(h.id)) })).filter(g => g.habits.length);
   const n = f => Object.keys(add).filter(f).length;
-  return { add, quests, done: n(k => k[0] === 'd'), texts: n(k => k[0] === 'w' || /^j\|.*\|(wins|plan)\|/.test(k)), lists: quests.reduce((s, g) => s + g.habits.length, 0) };
+  return { add, quests, done: n(k => k[0] === 'd'), reps: n(k => k[0] === 'r'), texts: n(k => k[0] === 'w' || /^j\|.*\|(wins|plan)\|/.test(k)), lists: quests.reduce((s, g) => s + g.habits.length, 0) };
 }
 function restore(b) {
   const m = missing(b), put = (k, v) => { S.v[k] = v; S.t[k] = Math.max(Date.now(), (S.t[k] || 0) + 1); S.dirty[k] = 1; };
@@ -75,7 +76,7 @@ function drawBackup(note = '', good = true) {
   const el = document.getElementById('backup');
   if (!el) return;
   if (backupFile) {
-    const m = missing(backupFile), parts = [m.done && amount(m.done, 'abgehakte Quest', 'abgehakte Quests'), m.texts && amount(m.texts, 'Eintrag aus dem Journal', 'Einträge aus dem Journal'), m.lists && amount(m.lists, 'Quest in deiner Liste', 'Quests in deiner Liste')].filter(Boolean);
+    const m = missing(backupFile), parts = [m.done && amount(m.done, 'abgehakte Quest', 'abgehakte Quests'), m.reps && amount(m.reps, 'Anzahl von Liegestützen', 'Anzahlen von Liegestützen'), m.texts && amount(m.texts, 'Eintrag aus dem Journal', 'Einträge aus dem Journal'), m.lists && amount(m.lists, 'Quest in deiner Liste', 'Quests in deiner Liste')].filter(Boolean);
     const when = backupFile.saved ? ` vom ${deDate(backupFile.saved)}` : '';
     if (parts.length) {
       el.innerHTML = `<h3>Datensicherung</h3><p>Aus der Sicherung${when} fehlen hier:</p><ul>${parts.map(p => `<li>${p}</li>`).join('')}</ul><p class="hint">Alles, was du jetzt hast, bleibt erhalten.</p>

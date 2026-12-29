@@ -16,13 +16,14 @@ function flatten() {
   for (const [d, ids] of Object.entries(state.done)) for (const id of ids) f[`d|${d}|${id}`] = true;
   for (const [d, e] of Object.entries(state.journal)) for (const field of ['wins', 'plan', 'ok'])
     (e[field] || []).forEach((x, i) => { if (x) f[`j|${d}|${field}|${i}`] = x; });
+  for (const [d, e] of Object.entries(state.reps)) for (const [id, n] of Object.entries(e)) f[`r|${d}|${id}`] = n;
   for (const w of state.wins) f[`w|${w.id}`] = [w.date, w.text];
   if (state.peak) f.peak = state.peak;
   return f;
 }
 // Einträge wieder zum Zustand zusammensetzen
 function unflatten() {
-  const s = { done: {}, wins: [], journal: {}, peak: 0 };
+  const s = { done: {}, wins: [], journal: {}, reps: {}, peak: 0 };
   for (const k of Object.keys(S.v).sort()) {
     const v = S.v[k], [kind, a, b, c] = k.split('|');
     if (v == null || v === false) continue;
@@ -31,17 +32,18 @@ function unflatten() {
       const e = s.journal[a] ||= { wins: ['', '', ''], plan: ['', '', ''], ok: [false, false, false] };
       if (+c >= 0 && +c < 3) e[b][+c] = b === 'ok' ? true : String(v);
     } else if (kind === 'w' && Array.isArray(v)) s.wins.push({ id: +a, date: String(v[0]), text: String(v[1]) });
+    else if (kind === 'r' && +v > 0) (s.reps[a] ||= {})[b] = +v;
     else if (kind === 'peak') s.peak = +v || 0;
   }
   s.wins.sort((x, y) => x.id - y.id);
   return s;
 }
-// Geänderte Einträge vormerken. time ist nur beim ersten Übernehmen alter Daten gesetzt.
+// Geänderte Einträge vormerken. Unbekannte Arten (aus einer neueren Fassung der App) bleiben unberührt. time ist nur beim ersten Übernehmen alter Daten gesetzt.
 function track(time) {
   const f = flatten();
   let changed = false;
   for (const k of new Set([...Object.keys(f), ...Object.keys(S.v)])) {
-    if (k === 'habits' || same(f[k], S.v[k])) continue;
+    if (!/^([djwr]\||peak$)/.test(k) || same(f[k], S.v[k])) continue;
     S.v[k] = f[k] ?? null;
     S.t[k] = time || Math.max(Date.now(), (S.t[k] || 0) + 1);
     S.dirty[k] = 1;
@@ -185,11 +187,12 @@ const box = document.getElementById('account');
 document.getElementById('acct').addEventListener('click', () => {
   if (!HABITS.length && !auth) { view.querySelector('input')?.focus(); return; }
   box.innerHTML = auth && !auth.expired
-    ? `<h2 id="acTitle">Dein Konto</h2><p>${esc(auth.email)}</p><p class="hint" id="acState">${stateLine()}</p><section id="reminder" class="ac-part"></section><section id="backup" class="ac-part"></section><div class="ac-row"><button class="btn" data-close>Fertig</button><button class="ghost" data-logout>Abmelden</button></div>`
+    ? `<h2 id="acTitle">Dein Konto</h2><p>${esc(auth.email)}</p><p class="hint" id="acState">${stateLine()}</p><section id="reminder" class="ac-part"></section><section id="loud" class="ac-part"></section><section id="backup" class="ac-part"></section><div class="ac-row"><button class="btn" data-close>Fertig</button><button class="ghost" data-logout>Abmelden</button></div>`
     : `<h2 id="acTitle">Anmelden</h2><p class="hint">Danach sind deine Haken auf jedem Gerät gleich. Was hier schon abgehakt ist, wird übernommen.</p>${loginForm()}<button class="ghost" data-close>Abbrechen</button>`;
   box.showModal();
   drawReminder();
   drawBackup();
+  drawLoud();
   sync();
 });
 box.addEventListener('click', async e => {
@@ -201,7 +204,7 @@ box.addEventListener('click', async e => {
     setAuth(null);
     call('/auth/v1/logout?scope=local', { token: t }).catch(() => {});
     try { localStorage.removeItem(KEY); localStorage.removeItem(SYNC_KEY); } catch { /* egal */ }
-    state = { done: {}, wins: [], journal: {}, peak: 0 };
+    state = { done: {}, wins: [], journal: {}, reps: {}, peak: 0 };
     box.close(); load(); render();
   }
 });

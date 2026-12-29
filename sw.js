@@ -1,6 +1,6 @@
 // Damit die App auch ohne Internet startet: zuerst die neueste Version laden, sonst die gespeicherte.
 const CACHE = 'one-percent-better';
-const FILES = ['./', 'styles.css', 'app.js', 'quotes.js', 'sync.js', 'push.js', 'konto.js', 'quests.js', 'game.js', 'icon.svg', 'manifest.webmanifest', 'apple-touch-icon.png'];
+const FILES = ['./', 'styles.css', 'app.js', 'quotes.js', 'sync.js', 'push.js', 'konto.js', 'quests.js', 'game.js', 'training.js', 'icon.svg', 'manifest.webmanifest', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
