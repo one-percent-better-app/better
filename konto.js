@@ -26,7 +26,7 @@ async function saveBackup() {
   return true;
 }
 const isDay = k => /^\d{4}-\d\d-\d\d$/.test(k);
-const cleanQuest = h => ({ id: h.id, name: String(h.name).slice(0, 80), ...(h.free && { free: true }), ...(h.beast && { beast: true }), ...(['reps', 'stretch'].includes(h.tool) && { tool: h.tool }), ...(['nn', 'gd'].includes(h.cat) && { cat: h.cat }),
+const cleanQuest = h => ({ id: h.id, name: String(h.name).slice(0, 80), ...(h.free && { free: true }), ...(h.beast && { beast: true }), ...(['reps', 'stretch', 'abs'].includes(h.tool) && { tool: h.tool }), ...(['nn', 'gd'].includes(h.cat) && { cat: h.cat }),
   ...(Array.isArray(h.log) && { log: h.log.filter(l => Array.isArray(l) && isDay(l[0]) && ['bm', 'nn', 'gd', '-'].includes(l[1])).map(l => [l[0], l[1], l[2] ? 1 : 0]) }) });
 // Nur bekannte Einträge annehmen, alles andere in der Datei wird übergangen
 function readBackup(text) {

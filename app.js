@@ -7,7 +7,7 @@ let CATS = [], HABITS = [], ALL = [];
 // beast: gehört in den roten "Beast Mode". free: zählt nur an Tagen, an denen es abgehakt ist (z. B. Training). log: siehe quests.js
 function useHabits(list) {
   const groups = Array.isArray(list) ? list.filter(c => ['nn', 'gd', 'old'].includes(c.id) && Array.isArray(c.habits)) : [];
-  ALL = groups.flatMap(c => c.habits.filter(h => /^[\w-]+$/.test(h.id)).map(h => ({ id: h.id, name: esc(String(h.name)), free: !!h.free, tool: ['reps', 'stretch'].includes(h.tool) ? h.tool : '',
+  ALL = groups.flatMap(c => c.habits.filter(h => /^[\w-]+$/.test(h.id)).map(h => ({ id: h.id, name: esc(String(h.name)), free: !!h.free, tool: ['reps', 'stretch', 'abs'].includes(h.tool) ? h.tool : '',
     cat: h.beast ? 'bm' : c.id === 'old' ? (h.cat === 'nn' ? 'nn' : 'gd') : c.id, gone: c.id === 'old', log: Array.isArray(h.log) ? h.log : [] })));
   HABITS = ['bm', 'nn', 'gd'].flatMap(id => ALL.filter(h => h.cat === id && !h.gone));
   CATS = ['bm', 'nn', 'gd'].map(id => ({ id, name: CAT_NAMES[id], habits: HABITS.filter(h => h.cat === id) })).filter(c => c.habits.length);
@@ -695,7 +695,7 @@ view.addEventListener('click', e => {
     if (b.matches('.q-tool .chk[aria-pressed=false]') && HABITS.find(h => h.id === id)?.tool === 'reps') openReps(id); else toggle(id, k);
   }
   else if (b.dataset.reps) openReps(b.dataset.reps);
-  else if (b.dataset.stretch) openStretch(b.dataset.stretch);
+  else if (b.dataset.start) openWorkout(b.dataset.start);
   else if ('edit' in b.dataset) openQuests();
   else if (b.dataset.r) {
     reviewStart = add(reviewWeek(), +b.dataset.r);

@@ -775,17 +775,27 @@ main:not(.still) .panel { transition: background-color .25s, border-color .25s, 
 .ex-list .ex-art { width: 84px; flex: none; }
 .ex-list small { display: block; color: var(--muted); font-size: 13px; }
 .ex-art { display: block; }
-.ex-art path { fill: none; stroke: var(--text); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
-.ex-art circle { fill: var(--text); }
-.ex-art .ex-far { stroke: #6d7a78; }
-.ex-art .ex-hot { stroke: var(--nn); filter: drop-shadow(0 0 5px var(--nn)); }
+.ex-art path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+/* Linien der Figur: Rand, Farbe, Lichtkante */
+.ex-art path.l-edge { stroke: var(--panel); stroke-width: 11.5; }
+.ex-art path.l-main { stroke: #b4c1be; stroke-width: 9; }
+.ex-art path.l-light { stroke: #f3f8f6; stroke-width: 4.2; transform: translate(-.7px, -1.4px); }
+.ex-art path.l-main.far { stroke: #53605e; }
+.ex-art path.l-light.far { stroke: #7b8987; }
+.ex-art path.l-main.hot { stroke: #0f8fd0; }
+.ex-art path.l-light.hot { stroke: #6fd2ff; }
+.ex-art circle.l-edge { fill: var(--panel); }
+.ex-art circle.l-main { fill: #b4c1be; }
+.ex-art circle.l-light { fill: #f3f8f6; }
+.ex-shade { fill: rgb(0 0 0 / .45); }
 .ex-art .ex-floor { stroke: var(--line2); stroke-width: 2.5; }
 .ex-art .ex-arrow { stroke: var(--gd); stroke-width: 3; }
 .ex-pillow { fill: color-mix(in srgb, var(--gd) 55%, var(--panel)); }
 .music { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .music legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
 .music .hint { flex-basis: 100%; }
-.music [data-music] { height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line2); font-weight: 600; color: var(--text); }
+.music + .music { margin-top: 18px; }
+.music :is([data-music], [data-tempo]) { height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line2); font-weight: 600; color: var(--text); }
 .music [aria-pressed=true] { color: var(--nn-ink); background: var(--nn); border-color: var(--nn); }
 .music .textlink { color: var(--nn); font-weight: 600; min-height: 32px; }
 .st-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 18px; }
@@ -801,6 +811,10 @@ main:not(.still) .panel { transition: background-color .25s, border-color .25s, 
 .ex-breath { animation: ex-breath 3.6s ease-in-out infinite alternate; transform-origin: 100px 120px; }
 .ex-list .ex-breath { animation: none; }
 @keyframes ex-breath { to { transform: scale(1.012, .982); } }
+.st-demo .ex-art { width: min(100%, 320px); margin: 8px auto; }
+.push .st-talk { min-height: 2.4em; display: grid; place-items: center; text-wrap: balance; }
+.push .st-phase { min-height: 1.5em; font-size: 20px; }
+.st-ctl .ghost.wide { width: auto; min-width: 130px; padding: 0 18px; font-size: 17px; }
 .st-phase { color: var(--gd); font-weight: 700; }
 .hold .st-phase { color: var(--nn); }
 .stretch.run h2 { font-size: 26px; line-height: 1.2; }
@@ -845,7 +859,10 @@ main:not(.still) .panel { transition: background-color .25s, border-color .25s, 
   .stretch.run :is(.st-top, .st-bar) { grid-column: 1 / -1; }
   .stretch.run .st-main { grid-area: 3 / 1 / 5 / 2; }
   .st-main .ex-art { width: min(100%, 34vh); margin-bottom: 2px; }
-  .st-clock { width: 88px; margin: auto; }
+  .st-clock { width: 88px; margin: auto; grid-area: 3 / 2; }
+  .stretch.run .st-ctl { grid-area: 4 / 2; }
+  .st-ctl .ghost.wide { width: auto; min-width: 84px; padding: 0 10px; }
+  .push .st-phase { font-size: 15px; }
   .st-clock b { font-size: 36px; }
   .st-clock small { display: none; }
   .st-bar { margin: 6px 0; }
