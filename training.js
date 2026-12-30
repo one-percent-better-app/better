@@ -476,3 +476,4 @@ function beep(f, dur, vol, wait = 0) {
   o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + dur + 0.05);
 }
+
