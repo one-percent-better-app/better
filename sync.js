@@ -187,12 +187,12 @@ const box = document.getElementById('account');
 document.getElementById('acct').addEventListener('click', () => {
   if (!HABITS.length && !auth) { view.querySelector('input')?.focus(); return; }
   box.innerHTML = auth && !auth.expired
-    ? `<h2 id="acTitle">Dein Konto</h2><p>${esc(auth.email)}</p><p class="hint" id="acState">${stateLine()}</p><section id="reminder" class="ac-part"></section><section id="loud" class="ac-part"></section><section id="backup" class="ac-part"></section><div class="ac-row"><button class="btn" data-close>Fertig</button><button class="ghost" data-logout>Abmelden</button></div>`
+    ? `<h2 id="acTitle">Dein Konto</h2><p>${esc(auth.email)}</p><p class="hint" id="acState">${stateLine()}</p><section id="reminder" class="ac-part"></section><section id="bgmusic" class="ac-part"></section><section id="loud" class="ac-part"></section><section id="backup" class="ac-part"></section><div class="ac-row"><button class="btn" data-close>Fertig</button><button class="ghost" data-logout>Abmelden</button></div>`
     : `<h2 id="acTitle">Anmelden</h2><p class="hint">Danach sind deine Haken auf jedem Gerät gleich. Was hier schon abgehakt ist, wird übernommen.</p>${loginForm()}<button class="ghost" data-close>Abbrechen</button>`;
   box.showModal();
   drawReminder();
   drawBackup();
-  drawLoud();
+  drawBg(); drawLoud();
   sync();
 });
 box.addEventListener('click', async e => {

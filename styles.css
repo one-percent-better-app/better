@@ -795,7 +795,7 @@ main:not(.still) .panel { transition: background-color .25s, border-color .25s, 
 .music legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
 .music .hint { flex-basis: 100%; }
 .music + .music { margin-top: 18px; }
-.music :is([data-music], [data-tempo]) { height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line2); font-weight: 600; color: var(--text); }
+.music :is([data-music], [data-tempo], [data-bg]) { height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line2); font-weight: 600; color: var(--text); }
 .music [aria-pressed=true] { color: var(--nn-ink); background: var(--nn); border-color: var(--nn); }
 .music .textlink { color: var(--nn); font-weight: 600; min-height: 32px; }
 .st-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 18px; }

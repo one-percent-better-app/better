@@ -164,7 +164,7 @@ function dress(pose, rank) {
 const figure = rank => `<svg class="fig stairs" viewBox="-26 -66 52 70" aria-hidden="true"><g class="hero"><g class="proud">${dress(POSES.proud, rank)}</g></g></svg>`;
 
 /* ---------- Töne ---------- */
-let audio, restTimer;
+let audio, restTimer, bg = null; // bg: laufende Hintergrundmusik (training.js)
 /* iPhone: 'ambient' läuft neben Spotify und Co., schweigt aber bei Lautlos. 'playback' kommt auch bei Lautlos, hält dafür andere Musik an.
    Beides zusammen lässt das iPhone bei Web-Apps nicht zu. Normal ist 'ambient', umstellen geht im Konto-Fenster (seen.loud). */
 const setSession = own => { try { if (navigator.audioSession) navigator.audioSession.type = own || seen.loud ? 'playback' : 'ambient'; } catch { /* egal */ } };
@@ -180,13 +180,13 @@ function dropAudio() {
   clearTimeout(restTimer);
   if (!audio) return;
   const old = audio;
-  audio = null; ringing = null; tune = null; wanted = '';
+  audio = null; ringing = null; tune = null; bg = null; wanted = '';
   if (old.state !== 'closed') old.close().catch(() => {});
 }
 // Nach dem letzten Ton wieder freigeben, sonst hält die App beim nächsten Öffnen fremde Musik an
 function restSoon() {
   clearTimeout(restTimer);
-  restTimer = setTimeout(() => { if (!sBox.open) dropAudio(); }, 5000);
+  restTimer = setTimeout(() => { if (!sBox.open && !bgOn()) dropAudio(); }, 5000);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) dropAudio(); });
 /* Ton beim Abhaken: tiefer Kino-Schlag und heller System-Ton zusammen, vom Nutzer ausgesucht (ton/hoerprobe.html, Nr. 7).
@@ -251,7 +251,7 @@ function chime(kind) {
 function sound(kind) {
   if (seen.mute) return;
   try {
-    openAudio(); restSoon();
+    openAudio(); restSoon(); duckBg(CHIME[kind] ? 0.9 : 1.6);
     const t0 = audio.currentTime + 0.02, out = audio.createDynamicsCompressor();
     out.connect(audio.destination);
     const env = (vol, t, dur, attack = 0.005) => {
@@ -277,7 +277,7 @@ function showMute() {
   muteBtn.setAttribute('aria-pressed', !seen.mute);
   muteBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/>${seen.mute ? '<path d="M16 9.500l5 5M21 9.500l-5 5"/>' : '<path d="M15.500 9a4.200 4.200 0 010 6M18 6.500a8 8 0 010 11"/>'}</svg><span>${seen.mute ? 'Ton aus' : 'Ton an'}</span>`;
 }
-muteBtn.addEventListener('click', () => { seen.mute = !seen.mute; keepSeen(); showMute(); sound('nn'); });
+muteBtn.addEventListener('click', () => { seen.mute = !seen.mute; keepSeen(); showMute(); sound('nn'); playBg(); drawBg(); });
 showMute();
 setSession(false);
 // Nur auf iPhone und iPad: Ton auch bei Lautlos
@@ -288,7 +288,7 @@ function drawLoud() {
 }
 document.getElementById('account').addEventListener('click', e => {
   if (!e.target.closest('[data-loud]')) return;
-  seen.loud = !seen.loud; keepSeen(); dropAudio(); drawLoud(); sound('nn');
+  seen.loud = !seen.loud; keepSeen(); dropAudio(); drawLoud(); sound('nn'); playBg();
 });
 
 /* ---------- Wochenrückblick ---------- */
