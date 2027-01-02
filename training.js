@@ -392,34 +392,19 @@ const MUSIC = {
     }
   } },
 };
-/* Leise Hintergrundmusik für die ganze App (Wunsch des Nutzers, 02.01.2027): treibender Elektro-Sound im Stil von Geometry Dash, eigene Melodien.
-   32 Takte: Auftakt, Melodie, volle Stelle, Variante. ch: Grundton und drei Akkordtöne je Takt, lead: Melodie über vier Takte */
-const techno = (ch, lead, gallop) => m => {
-  for (let b = 0; b < 32; b++) {
-    const t = b * 4, c = ch[b % 4], part = b >> 3, full = part > 1;
-    for (let q = 0; q < 4; q++) {
-      if (part || b > 3) m.kick(t + q, full ? 0.6 : 0.45);
-      m.hat(t + q + 0.5, full ? 0.09 : 0.05);
-      if (part && q % 2) m.clap(t + q, full ? 0.2 : 0.12);
-      (gallop ? [0.25, 0.5, 0.75] : [0.5]).forEach(x => m.saw(c[0] - 12, t + q + x, gallop ? 0.12 : 0.24, full ? 0.2 : 0.13, full ? 800 : 420));
-      for (let s = 0; s < (part === 1 ? 2 : 4); s++) m.saw(c[1 + (q + s) % 3] + 12 + (s === 3 ? 12 : 0), t + q + s / (part === 1 ? 2 : 4), 0.13, part ? 0.035 : 0.06, [1100 + b * 130, 1500, 2600, 3000][part]);
-    }
-    if (full) c.slice(1).forEach(n => m.saw(n, t, 0.5, 0.05, 1600));
-    if (b === 15 || b === 31) for (let s = 0; s < 8; s++) m.snare(t + 2 + s / 4, 0.05 + s * 0.015);
-    if (b === 8 || b === 16 || b === 24) m.crash(t, 0.12);
-  }
-  for (let round = 2; round < 8; round++) for (const [t, n] of lead) {
-    m.lead(n, round * 16 + t, 0.3, round < 4 ? 0.05 : 0.075);
-    if (round > 5) m.lead(n + 12, round * 16 + t + 0.25, 0.16, 0.022); // Echo eine Oktave höher
-  }
-};
+// Leise Hintergrundmusik für die ganze App, vom Nutzer aus acht Vorschlägen gewählt (ton/musik.html, Nr. 7).
+// pump: Bei jedem Schlag wird alles außer dem Schlagzeug kurz leiser
 Object.assign(MUSIC, {
-  neon: { name: 'Neon', bpm: 138, bars: 32, hall: 0.2, play: techno([[40, 59, 64, 67], [36, 60, 64, 67], [43, 59, 62, 67], [38, 57, 62, 66]],
-    [[0, 76], [0.75, 79], [1.5, 83], [2.5, 81], [3, 79], [4, 76], [4.75, 79], [5.5, 84], [6.5, 83], [7, 79], [8, 74], [8.75, 79], [9.5, 83], [10.5, 86], [11, 83], [12, 81], [12.75, 78], [13.5, 74], [14.5, 78], [15, 81]]) },
-  sprung: { name: 'Sprung', bpm: 128, bars: 32, hall: 0.24, play: techno([[41, 57, 60, 65], [43, 59, 62, 67], [45, 57, 60, 64], [36, 60, 64, 67]],
-    [[0, 72], [0.5, 77], [1, 81], [2, 79], [2.5, 77], [3.5, 72], [4, 74], [4.5, 79], [5, 83], [6, 81], [6.5, 79], [7.5, 74], [8, 76], [8.5, 81], [9, 84], [10, 83], [10.5, 81], [11.5, 76], [12, 79], [12.5, 84], [13, 88], [14, 86], [14.5, 84], [15.5, 79]]) },
-  turbo: { name: 'Turbo', bpm: 150, bars: 32, hall: 0.16, play: techno([[38, 57, 62, 65], [34, 58, 62, 65], [41, 57, 60, 65], [36, 55, 60, 64]],
-    [[74, 74, 77, 74, 81, 79, 77, 72], [74, 74, 77, 74, 82, 81, 77, 74], [72, 72, 77, 72, 81, 79, 77, 72], [72, 72, 76, 72, 79, 77, 76, 72]].flatMap((bar, i) => bar.map((n, j) => [i * 4 + [0, 0.75, 1, 1.5, 2, 2.75, 3, 3.5][j], n])), true) },
+  lounge: { name: 'Lounge', bpm: 120, bars: 16, hall: 0.3, pump: 0.35, play(m) {
+    const ch = [[38, 60, 65, 69, 76], [43, 59, 65, 69, 74], [36, 59, 64, 67, 74], [45, 60, 64, 67, 71]], mel = [[1.5, 81], [2.5, 79], [3, 76], [6, 74], [7.5, 77], [9.5, 79], [10.5, 76], [13, 72], [14.5, 74], [15, 76]];
+    for (let b = 0; b < 16; b++) {
+      const t = b * 4, c = ch[b % 4];
+      for (let q = 0; q < 4; q++) { m.kick(t + q, 0.5); m.hat(t + q + 0.5, 0.08); if (q % 2) m.clap(t + q, 0.1); m.hat(t + q + 0.77, 0.025); }
+      [0.5, 2, 3.5].forEach((x, i) => c.slice(1).forEach(n => m.keys(n, t + x, i === 1 ? 1.1 : 0.5, 0.06)));
+      [[0, 0], [0.75, 0], [1.5, 12], [2.5, 0], [3.25, 7]].forEach(([x, n]) => m.bass(c[0] + n, t + x, 0.38, 0.22));
+    }
+    for (const r of [1, 3]) mel.forEach(([t, n]) => m.bell(n, r * 16 + t, 1.4, 0.05));
+  } },
 });
 const loops = {};
 // Rechnet ein Stück einmal aus, in Abschnitten von vier Takten (das geht viel schneller als am Stück).
@@ -431,17 +416,20 @@ const loop = name => loops[name] ||= (async () => {
   for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0, l = 0; i < d.length; i++) { l += 0.3 * (Math.random() * 2 - 1 - l); d[i] = l * Math.min(1, i / 600) * (1 - i / d.length) ** 3; } }
   for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   for (let from = 0; from < x.bars * 4; from += 16) {
-  const size = Math.min(16, x.bars * 4 - from), c = make(Math.ceil(size * beat * RATE) + tail), bus = c.createGain(), hall = c.createConvolver(), wet = c.createGain();
-  hall.buffer = ir; wet.gain.value = x.hall; bus.connect(c.destination); bus.connect(hall); hall.connect(wet); wet.connect(c.destination);
+  const size = Math.min(16, x.bars * 4 - from), c = make(Math.ceil(size * beat * RATE) + tail), bus = c.createGain(), hall = c.createConvolver(), wet = c.createGain(), mel = c.createGain();
+  let to = mel; // Ziel: Schlagzeug direkt, alles andere über mel
+  mel.connect(bus); hall.buffer = ir; wet.gain.value = x.hall; bus.connect(c.destination); bus.connect(hall); hall.connect(wet); wet.connect(c.destination);
   // Ein Klang: Quelle, wahlweise Filter, Hüllkurve. Zeiten in Schlägen, Dauer in Sekunden
   const put = (src, t, dur, vol, attack, cut, type = 'lowpass') => {
     const g = c.createGain(), s = t * beat;
     g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(vol, s + attack); g.gain.exponentialRampToValueAtTime(vol * 0.001, s + dur);
     if (cut) { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = cut; src.connect(f); f.connect(g); } else src.connect(g);
-    g.connect(bus); src.start(s); src.stop(s + dur + 0.05);
+    g.connect(to); src.start(s); src.stop(s + dur + 0.05);
   };
   const osc = (type, f, off = 0) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = off; return o; };
   const hiss = () => { const n = c.createBufferSource(); n.buffer = noise; n.loop = true; return n; };
+  // Beim Schlag die Melodie kurz leiser: das typische Pumpen
+  const dip = t => { if (x.pump) { const s = t * beat; mel.gain.setValueAtTime(1 - x.pump, s); mel.gain.linearRampToValueAtTime(1, s + Math.min(0.3, beat * 0.7)); } };
   const band = {
     keys(n, t, d, v) { put(osc('sine', hz(n)), t, d, v, 0.012); put(osc('sine', hz(n) * 2, 4), t, d * 0.6, v * 0.35, 0.008); put(osc('triangle', hz(n), -5), t, d * 0.8, v * 0.4, 0.015, 1400); },
     piano(n, t, d, v) { [1, 2, 3, 4, 5].forEach((h, i) => put(osc('sine', hz(n) * h * (1 + 0.0004 * h * h)), t, d / (1 + i * 0.55), v * [1, 0.45, 0.2, 0.12, 0.06][i], 0.005)); },
@@ -451,10 +439,10 @@ const loop = name => loops[name] ||= (async () => {
     pad(n, t, d, v) {
       const s = t * beat, g = c.createGain(), f = c.createBiquadFilter();
       g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(v, s + d * beat * 0.3); g.gain.setValueAtTime(v, s + d * beat * 0.7); g.gain.linearRampToValueAtTime(0, s + d * beat);
-      f.type = 'lowpass'; f.frequency.value = 900; f.connect(g); g.connect(bus);
+      f.type = 'lowpass'; f.frequency.value = 900; f.connect(g); g.connect(to);
       [-7, 0, 7].forEach(o => { const w = osc('sawtooth', hz(n), o); w.connect(f); w.start(s); w.stop(s + d * beat + 0.05); });
     },
-    kick(t, v) { const o = osc('sine', 120), s = t * beat; o.frequency.setValueAtTime(130, s); o.frequency.exponentialRampToValueAtTime(46, s + 0.12); put(o, t, 0.3, v, 0.004); },
+    kick(t, v) { dip(t); const o = osc('sine', 120), s = t * beat; o.frequency.setValueAtTime(130, s); o.frequency.exponentialRampToValueAtTime(46, s + 0.12); put(o, t, 0.3, v, 0.004); },
     snare(t, v) { put(hiss(), t, 0.2, v, 0.004, 1900, 'bandpass'); put(osc('triangle', 190), t, 0.11, v * 0.7, 0.003); },
     sub(n, t, d, v) { const s = t * beat, o = osc('sine', hz(n)); o.frequency.setValueAtTime(hz(n) * 1.8, s); o.frequency.exponentialRampToValueAtTime(hz(n), s + 0.05); put(o, t, d, v, 0.005); put(osc('square', hz(n)), t, d * 0.8, v * 0.22, 0.005, 320); },
     bell2(n, t, v) { put(osc('square', hz(n)), t, 0.28, v, 0.003, 1500, 'bandpass'); put(osc('square', hz(n) * 1.48), t, 0.2, v * 0.7, 0.003, 2400, 'bandpass'); },
@@ -462,14 +450,13 @@ const loop = name => loops[name] ||= (async () => {
     drum(t, v) { const o = osc('sine', 90), s = t * beat; o.frequency.setValueAtTime(115, s); o.frequency.exponentialRampToValueAtTime(52, s + 0.18); put(o, t, 0.65, v, 0.004); put(hiss(), t, 0.09, v * 0.25, 0.002, 500); },
     crash(t, v) { put(hiss(), t, 1.8, v, 0.004, 5000, 'highpass'); },
     horn(n, t, d, v) { [-8, 0, 8].forEach(o => put(osc('sawtooth', hz(n), o), t, d, v * 0.6, 0.06, 1300)); },
-    lead(n, t, d, v) { [-7, 7].forEach(o => put(osc('square', hz(n), o), t, d, v, 0.004, 3200)); },
     hat(t, v) { put(hiss(), t, 0.06, v, 0.002, 7500, 'highpass'); },
   };
   // Nur die Klänge dieses Abschnitts spielen, von seinem Anfang an gezählt. Bei Schlagzeug steht die Zeit vorn, sonst an zweiter Stelle
   const part = {};
   for (const [name, play] of Object.entries(band)) {
     const at = ['kick', 'snare', 'clap', 'drum', 'crash', 'hat'].includes(name) ? 0 : 1;
-    part[name] = (...a) => { a[at] -= from; if (a[at] >= 0 && a[at] < size) play(...a); };
+    part[name] = (...a) => { a[at] -= from; if (a[at] >= 0 && a[at] < size) { to = at ? mel : bus; play(...a); } };
   }
   x.play(part);
   const raw = await c.startRendering(), start = Math.round(from * beat * RATE);
@@ -513,9 +500,9 @@ async function playMusic(name, vol) {
   } catch { /* ohne Musik geht es auch */ }
 }
 
-/* ---------- Hintergrundmusik: läuft immer, außer bei Training und Trainingsmusik. Stück oder „Aus“ im Konto-Fenster (seen.bg) ---------- */
-const BG = ['neon', 'sprung', 'turbo'], BG_VOL = 0.3;
-const bgName = () => seen.bg || BG[0], bgOn = () => !seen.mute && bgName() !== 'aus';
+/* ---------- Hintergrundmusik: läuft immer, außer bei Training und Trainingsmusik. An oder aus im Konto-Fenster (seen.bg) ---------- */
+const BG = ['lounge'], BG_VOL = 0.3;
+const bgName = () => ['aus', ...BG].includes(seen.bg) ? seen.bg : BG[0], bgOn = () => !seen.mute && bgName() !== 'aus';
 const training = () => !!(run || tune || wanted); // dann gehört der Ton dem Training
 function stopBg() {
   if (!bg) return;
@@ -548,8 +535,8 @@ document.addEventListener('click', () => { if (bgOn() && !bg) playBg(); }, true)
 if (bgOn()) setTimeout(() => loop(bgName()).catch(() => {}), 1200); // schon ausrechnen, damit sie beim Tippen gleich da ist
 function drawBg() {
   const el = document.getElementById('bgmusic');
-  if (el) el.innerHTML = `<fieldset class="music"><legend>Hintergrundmusik</legend>${['aus', ...BG].map(x => `<button type="button" data-bg="${x}" aria-pressed="${bgName() === x}">${x === 'aus' ? 'Aus' : MUSIC[x].name}</button>`).join('')}
-    <p class="hint">${seen.mute ? 'Der Ton der App ist gerade aus. Mit einer Auswahl schaltest du ihn wieder ein.' : 'Läuft leise, solange die App offen ist. Beim Training macht sie Pause.'}</p></fieldset>`;
+  if (el) el.innerHTML = `<fieldset class="music"><legend>Hintergrundmusik</legend>${[...BG, 'aus'].map(x => `<button type="button" data-bg="${x}" aria-pressed="${bgName() === x}">${x === 'aus' ? 'Aus' : 'An'}</button>`).join('')}
+    <p class="hint">${seen.mute ? 'Der Ton der App ist gerade aus. Mit „An“ schaltest du ihn wieder ein.' : 'Läuft leise, solange die App offen ist. Beim Training macht sie Pause.'}</p></fieldset>`;
 }
 document.getElementById('account').addEventListener('click', e => {
   const b = e.target.closest('[data-bg]');
